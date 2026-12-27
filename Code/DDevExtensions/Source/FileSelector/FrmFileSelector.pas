@@ -456,6 +456,7 @@ end;
 
 destructor TFormFileSelector.Destroy;
 begin
+  FreeAndNil(FParser);
   FFilterTexts.Free;
   inherited Destroy;
 end;
