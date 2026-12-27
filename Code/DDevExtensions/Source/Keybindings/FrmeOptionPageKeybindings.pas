@@ -511,15 +511,21 @@ begin
       #0:
         Break;
       #10:
-        Inc(Result);
+        begin
+          Inc(Result);
+          Break;
+        end;
       #13:
         begin
           Inc(Result);
+
           if Result^ = #10 then
             Inc(Result);
+
           Break;
         end;
     end;
+
     Inc(Result);
   end;
 end;
