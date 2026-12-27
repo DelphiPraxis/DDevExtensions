@@ -626,7 +626,7 @@ begin
     else S1 := V1.ValueStr;
 
     if V2.Typ = vkIsInt then D2 := V2.ValueInt
-    else if V1.Typ = vkIsFloat then D2 := V2.ValueFloat
+    else if V2.Typ = vkIsFloat then D2 := V2.ValueFloat
     else S2 := V2.ValueStr;
 
     case FRelOperation of
