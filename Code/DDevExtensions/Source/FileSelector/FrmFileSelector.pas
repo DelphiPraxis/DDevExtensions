@@ -876,8 +876,8 @@ begin
   end
   else
     FSortAsc := not FSortAsc;
+
   Sort;
-  UpdateData;
 end;
 
 procedure TFormFileSelector.ListViewCustomDrawItem(Sender: TCustomListView;
