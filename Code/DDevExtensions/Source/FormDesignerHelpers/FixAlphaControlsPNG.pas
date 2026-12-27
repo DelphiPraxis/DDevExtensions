@@ -33,7 +33,7 @@ type
     procedure LoadFromStream(Stream: TStream); override;
     {$IF CompilerVersion >= 36.0}
     class function CanLoadFromStream(Stream: TStream): Boolean; override;
-    {$ENDIF}
+    {$IFEND}
   end;
 
 procedure SetFixAlphaControlsPNGActive(Active: Boolean);
@@ -123,7 +123,7 @@ class function TPNGGraphic.CanLoadFromStream(Stream: TStream): Boolean;
 begin
   Result := False;
 end;
-{$ENDIF}
+{$IFEND}
 
 destructor TPNGGraphic.Destroy;
 begin
