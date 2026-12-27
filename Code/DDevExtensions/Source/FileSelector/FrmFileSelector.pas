@@ -1202,7 +1202,7 @@ var
         if Filename <> '' then
         begin
           { Project files are prioritized }
-          Index := Files.Add(Filename);
+          Index := Files.AddObject(Filename, TObject(SameText(ExtractFileExt(Filename), '.pas')));
           FilesHash.Add(AnsiUpperCase(ChangeFileExt(ExtractFileName(Filename), '')), Index);
         end;
       end;
@@ -1307,7 +1307,7 @@ begin
             if Filename <> '' then
             begin
               { Project files are prioritized }
-              Index := Files.Add(Filename);
+              Index := Files.AddObject(Filename, TObject(True));
               FilesHash.Add(AnsiUpperCase(ChangeFileExt(ExtractFileName(Filename), '')), Index);
             end;
             Break;
