@@ -594,8 +594,8 @@ procedure TDelphiPreprocessor.ParseEndif(Token: TToken; L: TDelphiLexer);
 begin
   if FIfdefStack.Count = 0 then
     Error(RsNoIfdefOpen, [], Token)
-  else if not FIfdefStack.Endif then
-    Error(RsExpected, ['$IFEND'], Token);
+  else
+    FIfdefStack.EndIf;
 end;
 
 procedure TDelphiPreprocessor.ParseIf(Token: TToken; L: TDelphiLexer);
