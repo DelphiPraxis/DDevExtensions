@@ -1820,7 +1820,11 @@ begin
         FParseThread := TThread(Pointer(FParseThread)^);
     end;
     if FParseThread <> nil then
+      {$IFDEF CPUX64}
+      Result := PBoolean(PByte(Pointer(FParseThread)) + TThread.InstanceSize + $34)^
+      {$ELSE}
       Result := PBoolean(DWORD_PTR(FParseThread) + DWORD(TThread.InstanceSize) + $28)^
+      {$ENDIF}
     else
       Result := False;
   except
