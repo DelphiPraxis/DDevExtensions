@@ -96,10 +96,10 @@ type
     procedure SafeProcessMessages;
 
     procedure InstallFile(const InstallDir, FileName: string; Force: Boolean = True);
-    procedure RegisterExpert(const EnvData: TEnvData; const Name, Filename: string);
+    procedure RegisterExpert(const EnvData: TEnvData; const ExpertsKey, Name, Filename: string);
     procedure UninstallFile(const InstallDir, FileName: string);
-    procedure UnregisterExpert(const EnvData: TEnvData; const Name: string);
-    function HasExpert(const EnvData: TEnvData; const Name: string): Boolean;
+    procedure UnregisterExpert(const EnvData: TEnvData; const ExpertsKey, Name: string);
+    function HasExpert(const EnvData: TEnvData; const ExpertsKey, Name: string): Boolean;
     function IsDarkMode: Boolean;
 
     procedure DoInstall(const EnvData: TEnvData);
@@ -262,13 +262,17 @@ begin
     if {FileExists(RootDir + '\bin\delphi32.exe') or }FileExists(RootDir + '\bin\bds.exe') {or
        FileExists(RootDir + '\bin\bcb.exe') }then
     begin
-      if FileExists(Format('%s\DDevExtensions%s.dll', [ExtractFileDir(ParamStr(0)), EnvDatas[ek].Version])) then
+      if FileExists(Format('%s\DDevExtensions%s.dll', [ExtractFileDir(ParamStr(0)), EnvDatas[ek].Version])) or
+         FileExists(Format('%s\DDevExtensions%s_64.dll', [ExtractFileDir(ParamStr(0)), EnvDatas[ek].Version]))
+      then
         cbxEnvs.AddItem(EnvDatas[ek].IDEName, Pointer(ek));
     end;
   end;
   Found := False;
   for i := 0 to cbxEnvs.Items.Count - 1 do
-    if HasExpert(EnvDatas[TEnvKind(cbxEnvs.Items.Objects[i])], 'DDevExtensions') then
+    if HasExpert(EnvDatas[TEnvKind(cbxEnvs.Items.Objects[i])], 'Experts', 'DDevExtensions') or
+       HasExpert(EnvDatas[TEnvKind(cbxEnvs.Items.Objects[i])], 'Experts x64', 'DDevExtensions')
+    then
     begin
       cbxEnvs.Checked[i] := True;
       Found := True;
@@ -312,14 +316,14 @@ begin
   end;
 end;
 
-procedure TFormMain.RegisterExpert(const EnvData: TEnvData; const Name, Filename: string);
+procedure TFormMain.RegisterExpert(const EnvData: TEnvData; const ExpertsKey, Name, Filename: string);
 var
   Reg: TRegistry;
 begin
   Reg := TRegistry.Create;
   try
     Reg.RootKey := HKEY_CURRENT_USER;
-    if Reg.OpenKey('\Software\' + EnvData.Key + '\Experts', True) then
+    if Reg.OpenKey('\Software\' + EnvData.Key + '\' + ExpertsKey, True) then
       Reg.WriteString(Name, Filename)
     else
       raise Exception.CreateFmt('Cannot register expert "%s"', [Name]);
@@ -341,14 +345,14 @@ begin
   end;
 end;
 
-procedure TFormMain.UnregisterExpert(const EnvData: TEnvData; const Name: string);
+procedure TFormMain.UnregisterExpert(const EnvData: TEnvData; const ExpertsKey, Name: string);
 var
   Reg: TRegistry;
 begin
   Reg := TRegistry.Create;
   try
     Reg.RootKey := HKEY_CURRENT_USER;
-    if Reg.OpenKey('\Software\' + EnvData.Key + '\Experts', False) then
+    if Reg.OpenKey('\Software\' + EnvData.Key + '\' + ExpertsKey, False) then
       if Reg.ValueExists(Name) then
         Reg.DeleteValue(Name);
   finally
@@ -357,14 +361,14 @@ begin
 end;
 
 function TFormMain.HasExpert(const EnvData: TEnvData;
-  const Name: string): Boolean;
+  const ExpertsKey, Name: string): Boolean;
 var
   Reg: TRegistry;
 begin
   Reg := TRegistry.Create;
   try
     Reg.RootKey := HKEY_CURRENT_USER;
-    if Reg.OpenKeyReadOnly('\Software\' + EnvData.Key + '\Experts') then
+    if Reg.OpenKeyReadOnly('\Software\' + EnvData.Key + '\' + ExpertsKey) then
       Result := Reg.ValueExists(Name)
     else
       Result := False;
@@ -401,16 +405,28 @@ end;
 procedure TFormMain.DoInstall(const EnvData: TEnvData);
 var
   InstallDir: string;
+
+  procedure InstallPlugin(const Suffix, InterceptorName, ExpertsKey: string);
+  var
+    BaseName: string;
+  begin
+    BaseName := 'DDevExtensions' + EnvData.Version + Suffix;
+    if FileExists(ExtractFilePath(ParamStr(0)) + BaseName + '.dll') then
+    begin
+      InstallFile(InstallDir, InterceptorName);
+      InstallFile(InstallDir, BaseName + '.dll');
+      InstallFile(InstallDir, BaseName + '.map', False);
+      RegisterExpert(EnvData, ExpertsKey, 'DDevExtensions', InstallDir + PathDelim + BaseName + '.dll');
+    end;
+  end;
+
 begin
   InstallDir := GetInstallDir(EnvData);
   if not ForceDirectories(InstallDir) then
     raise Exception.Create('Cannot create installation directory "' + InstallDir + '"');
 
-  InstallFile(InstallDir, Format('DDevExtensions%s.dll', [EnvData.Version]));
-  InstallFile(InstallDir, Format('DDevExtensions%s.map', [EnvData.Version]), False);
-  InstallFile(InstallDir, 'CompileInterceptorW.dll', False);
-  InstallFile(InstallDir, 'CompileInterceptorW64.dll', False); // loaded by the Win64 IDE
-  RegisterExpert(EnvData, 'DDevExtensions', InstallDir + PathDelim + Format('DDevExtensions%s.dll', [EnvData.Version]));
+  InstallPlugin('', 'CompileInterceptorW.dll', 'Experts');
+  InstallPlugin('_64', 'CompileInterceptorW64.dll', 'Experts x64');
 end;
 
 procedure TFormMain.DoUninstall(const EnvData: TEnvData);
@@ -422,9 +438,12 @@ begin
   begin
     UninstallFile(InstallDir, Format('DDevExtensions%s.dll', [EnvData.Version]));
     UninstallFile(InstallDir, Format('DDevExtensions%s.map', [EnvData.Version]));
+    UninstallFile(InstallDir, Format('DDevExtensions%s_64.dll', [EnvData.Version]));
+    UninstallFile(InstallDir, Format('DDevExtensions%s_64.map', [EnvData.Version]));
     UninstallFile(InstallDir, 'CompileInterceptorW.dll');
     UninstallFile(InstallDir, 'CompileInterceptorW64.dll');
-    UnregisterExpert(EnvData, 'DDevExtensions');
+    UnregisterExpert(EnvData, 'Experts', 'DDevExtensions');
+    UnregisterExpert(EnvData, 'Experts x64', 'DDevExtensions');
 
     RemoveDir(InstallDir); // try to delete the directory
   end;

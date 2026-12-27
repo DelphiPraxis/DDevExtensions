@@ -22,9 +22,6 @@ uses
 
 begin
   Application.Initialize;
-  {$IF CompilerVersion > 30}
-  TStyleManager.TrySetStyle('Windows10');
-  {$IFEND}       
   Application.Title := 'DDevExtensions Installer';
   Application.CreateForm(TFormMain, FormMain);
   Application.Run;
