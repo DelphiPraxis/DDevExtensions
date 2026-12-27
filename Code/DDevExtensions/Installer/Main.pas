@@ -432,18 +432,42 @@ end;
 procedure TFormMain.DoUninstall(const EnvData: TEnvData);
 var
   InstallDir: string;
+
+  function IsPluginLeft(Win64Plugin: Boolean): Boolean;
+  var
+    SR: TSearchRec;
+  begin
+    Result := False;
+
+    if FindFirst(InstallDir + PathDelim + 'DDevExtensions*.dll', faAnyFile, SR) = 0 then
+    try
+      repeat
+        if (Pos('_64.', SR.Name) > 0) = Win64Plugin then
+          Result := True;
+      until Result or (FindNext(SR) <> 0);
+    finally
+      SysUtils.FindClose(SR);
+    end;
+  end;
+
 begin
+  UnregisterExpert(EnvData, 'Experts', 'DDevExtensions');
+  UnregisterExpert(EnvData, 'Experts x64', 'DDevExtensions');
+
   InstallDir := GetInstallDir(EnvData);
+
   if DirectoryExists(InstallDir) then
   begin
     UninstallFile(InstallDir, Format('DDevExtensions%s.dll', [EnvData.Version]));
     UninstallFile(InstallDir, Format('DDevExtensions%s.map', [EnvData.Version]));
     UninstallFile(InstallDir, Format('DDevExtensions%s_64.dll', [EnvData.Version]));
     UninstallFile(InstallDir, Format('DDevExtensions%s_64.map', [EnvData.Version]));
-    UninstallFile(InstallDir, 'CompileInterceptorW.dll');
-    UninstallFile(InstallDir, 'CompileInterceptorW64.dll');
-    UnregisterExpert(EnvData, 'Experts', 'DDevExtensions');
-    UnregisterExpert(EnvData, 'Experts x64', 'DDevExtensions');
+
+    if not IsPluginLeft(False) then
+      UninstallFile(InstallDir, 'CompileInterceptorW.dll');
+
+    if not IsPluginLeft(True) then
+      UninstallFile(InstallDir, 'CompileInterceptorW64.dll');
 
     RemoveDir(InstallDir); // try to delete the directory
   end;
