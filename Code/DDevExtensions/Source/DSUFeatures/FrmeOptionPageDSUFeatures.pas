@@ -448,9 +448,25 @@ type
 procedure TDSUFeaturesConfig.UpdateEditorDblClickAction;
 const
   ZoomModes: array[TEditorDblClickAction] of Byte = (0, 2, 3);
+  {$IFDEF CPUX64}
+  DblClickCode: array[0..24] of Byte = (
+    $55, $41, $56, $41, $55, $57, $56, $53,
+    $48, $83, $EC, $38,
+    $48, $8B, $EC,
+    $48, $89, $4D, $70,
+    $48, $8B, $45, $70,
+    $80, $B8
+  );
+  {$ENDIF}
 var
   LibHandle: THandle;
+
+  {$IFDEF CPUX64}
+  DblClick: PByte;
+  {$ELSE}
   DblClick: PTabControlDblClickRec;
+  {$ENDIF}
+
   EditWindow: TCustomForm;
 begin
   if FZoomModeOffset = 0 then
@@ -461,20 +477,36 @@ begin
       DblClick := DbgStrictGetProcAddress(LibHandle,
         {$IFNDEF CPUX64}'@Editorform@TEditWindow@TabControlDblClick$qqrp14System@TObject'{$ENDIF}
         {$IFDEF CPUX64}'_ZN10Editorform11TEditWindow18TabControlDblClickEPN6System7TObjectE'{$ENDIF});
+
       if DblClick <> nil then
       begin
+        {$IFDEF CPUX64}
+        if CompareMem(DblClick, @DblClickCode, SizeOf(DblClickCode)) and
+           (PByte(DblClick + 29)^ = 0)
+        then
+          FZoomModeOffset := PInteger(DblClick + 25)^;
+        {$ELSE}
         if (DblClick.PushEbp = $55) and
            (DblClick.MovEbpEsp = $EC8B) and
-           (DblClick.AddEsp_10[0] = $83) and (DblClick.AddEsp_10[1] = $C4) and (DblClick.AddEsp_10[2] = $F0) and
+           (DblClick.AddEsp_10[0] = $83) and
+           (DblClick.AddEsp_10[1] = $C4) and
+           (DblClick.AddEsp_10[2] = $F0) and
            (DblClick.PushEbx = $53) and
            (DblClick.PushEsi = $56) and
            (DblClick.PushEdi = $57) and
-           (DblClick.MovMemEax[0] = $89) and (DblClick.MovMemEax[1] = $45) and (DblClick.MovMemEax[2] = $FC) and
-           (DblClick.MovEaxMem[0] = $8B) and (DblClick.MovEaxMem[1] = $45) and (DblClick.MovEaxMem[2] = $FC) and
-           (DblClick.CmpMem0.CmpEax = $B880) and (DblClick.CmpMem0.Zero = $00) then
+           (DblClick.MovMemEax[0] = $89) and
+           (DblClick.MovMemEax[1] = $45) and
+           (DblClick.MovMemEax[2] = $FC) and
+           (DblClick.MovEaxMem[0] = $8B) and
+           (DblClick.MovEaxMem[1] = $45) and
+           (DblClick.MovEaxMem[2] = $FC) and
+           (DblClick.CmpMem0.CmpEax = $B880) and
+           (DblClick.CmpMem0.Zero = $00)
+        then
         begin
           FZoomModeOffset := DblClick.CmpMem0.Offset;
         end;
+        {$ENDIF}
       end;
     end;
   end;
@@ -487,7 +519,6 @@ begin
       PByte(PAnsiChar(Pointer(EditWindow)) + FZoomModeOffset)^ := ZoomModes[FEditorDblClickAction];
   end;
 end;
-
 {$IF CompilerVersion = 21.0} // Delphi 2010
 {
 org
