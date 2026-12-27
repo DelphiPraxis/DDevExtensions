@@ -24,6 +24,10 @@ procedure InitPlugin(Unload: Boolean);
 {$ELSE}
 
 uses
+  {$IF CompilerVersion >= 29.0}
+  System.ImageList,
+  {$IFEND}
+
   Windows, Messages, SysUtils, Variants, Classes, Contnrs, Graphics, Controls, Forms, Dialogs, FrmBase,
   ComCtrls, StdCtrls, ExtCtrls, ImgList, Menus, ToolsAPI,
   DocModuleHandler;
