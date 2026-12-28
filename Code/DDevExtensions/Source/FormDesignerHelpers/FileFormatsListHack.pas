@@ -319,8 +319,9 @@ procedure FindGetFileFormatsFunc(out ProcAddr: TGetFileFormats);
         begin
         if PRelativeCallOpcode( NativeUInt( Ram ) + StartOffset + Cardinal( i ) )^.OpCode = $E8 then
           begin
-          result := StartOffset + Cardinal( i ) + PRelativeCallOpcode( NativeUInt( Ram ) + StartOffset + Cardinal( i ) )^.Offset + 5;
-          Exit;
+            Result := NativeUInt(Int64(StartOffset) + i + PRelativeCallOpcode(NativeUInt(Ram) + StartOffset + Cardinal(i))^.Offset + 5);
+
+            Exit;
           end;
         end;
       Result := 0;
