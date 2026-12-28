@@ -647,7 +647,9 @@ var
   CoreIdeLib: THandle;
   MethTyp: TDocModuleVirtMethodType;
   VmtIndex: Integer;
+  {$IFNDEF CPUX64}
   P: PByte;
+  {$ENDIF ~CPUX64}
   {$IF CompilerVersion >= 21.0}
   PascalCodeMgrModHandlerClass: TClass;
   Context: TRttiContext;
