@@ -20,6 +20,12 @@ uses
   SysUtils, Classes;
 
 type
+  {$IF CompilerVersion >= 36.0} // Delphi 12+ indexes TList with NativeInt
+  TListIndex = NativeInt;
+  {$ELSE}
+  TListIndex = Integer;
+  {$IFEND}
+
   THashtableStringList = class(TStringList)
   protected
     function CompareStrings(const S1: string; const S2: string): Integer; override;
@@ -48,11 +54,11 @@ type
 
   TIntegerList = class(TList)
   private
-    function GetItem(Index: Integer): Integer; {$IFDEF D9}inline;{$ENDIF}
-    procedure SetItem(Index: Integer; const Value: Integer);{$IFDEF D9}inline;{$ENDIF}
+    function GetItem(Index: TListIndex): Integer; {$IFDEF D9}inline;{$ENDIF}
+    procedure SetItem(Index: TListIndex; const Value: Integer);{$IFDEF D9}inline;{$ENDIF}
   public
     function Add(Value: Integer): Integer; {$IFDEF D9}inline;{$ENDIF}
-    property Items[Index: Integer]: Integer read GetItem write SetItem; default;
+    property Items[Index: TListIndex]: Integer read GetItem write SetItem; default;
   end;
 
   TStringDictionary = class(TObject)
@@ -157,7 +163,7 @@ end;
 
 { TIntegerList }
 
-function TIntegerList.GetItem(Index: Integer): Integer;
+function TIntegerList.GetItem(Index: TListIndex): Integer;
 begin
   Result := Integer(inherited Items[Index]);
 end;
@@ -167,7 +173,7 @@ begin
   Result := inherited Add(Pointer(Value));
 end;
 
-procedure TIntegerList.SetItem(Index: Integer; const Value: Integer);
+procedure TIntegerList.SetItem(Index: TListIndex; const Value: Integer);
 begin
   inherited Items[Index] := Pointer(Value);
 end;

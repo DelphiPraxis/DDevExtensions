@@ -25,6 +25,12 @@ uses
   ;
 
 type
+  {$IF CompilerVersion >= 36.0} // Delphi 12+ indexes TList with NativeInt
+  TListIndex = NativeInt;
+  {$ELSE}
+  TListIndex = Integer;
+  {$IFEND}
+
   {$IFNDEF UNICODE}
   TWMNotifyLV = TWMNotify; // pre-2009 ComCtrls has no TWMNotifyLV
   {$ENDIF}
@@ -51,9 +57,9 @@ type
 
   TInfoList = class(TObjectList)
   private
-    function GetItem(Index: Integer): TInfo;
+    function GetItem(Index: TListIndex): TInfo;
   public
-    property Items[Index: Integer]: TInfo read GetItem; default;
+    property Items[Index: TListIndex]: TInfo read GetItem; default;
   end;
 
   TFormFileSelector = class;
@@ -248,7 +254,7 @@ end;
 
 { TInfoList }
 
-function TInfoList.GetItem(Index: Integer): TInfo;
+function TInfoList.GetItem(Index: TListIndex): TInfo;
 begin
   Result := TInfo(inherited Items[Index]);
 end;

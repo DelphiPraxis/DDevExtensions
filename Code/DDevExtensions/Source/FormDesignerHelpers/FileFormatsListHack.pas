@@ -19,6 +19,12 @@ uses
   Classes, Contnrs, Graphics;
 
 type
+  {$IF CompilerVersion >= 36.0} // Delphi 12+ indexes TList with NativeInt
+  TListIndex = NativeInt;
+  {$ELSE}
+  TListIndex = Integer;
+  {$IFEND}
+
   // from VCL.Graphics
   TFileFormat = record
     GraphicClass: TGraphicClass;
@@ -30,8 +36,8 @@ type
 
   TFileFormatsListHack = class( TList )
   private
-    function  Get( Index: Integer ) : PFileFormat; reintroduce;
-    procedure Put( Index: Integer; Item: PFileFormat ); reintroduce;
+    function  Get( Index: TListIndex ) : PFileFormat; reintroduce;
+    procedure Put( Index: TListIndex; Item: PFileFormat ); reintroduce;
   public
 //    constructor Create;
 //    destructor Destroy; override;
@@ -48,7 +54,7 @@ type
     procedure ListExtensions( List: TStrings ); // Extracts the file extension + the description;
     procedure ListClassNames( List: TStrings ); // This returns the list of TGraphicClass.ClassName registered
     procedure ListClasses( List: TClassList ); // This returns the list of TGraphicClass registered
-    property  Items[Index: Integer]: PFileFormat read Get write Put; default;
+    property  Items[Index: TListIndex]: PFileFormat read Get write Put; default;
   end;
   TGetFileFormats = function : TFileFormatsListHack; // TList;
 var
@@ -195,12 +201,12 @@ begin
     FmtStr(Descriptions, '%s (%s)|%1:s|%s', [sAllFilter, Filters, Descriptions]);
 end;
 
-function TFileFormatsListHack.Get( Index: Integer ) : PFileFormat;
+function TFileFormatsListHack.Get( Index: TListIndex ) : PFileFormat;
 begin
   Result := inherited Get( Index );
 end;
 
-procedure TFileFormatsListHack.Put( Index: Integer; Item: PFileFormat );
+procedure TFileFormatsListHack.Put( Index: TListIndex; Item: PFileFormat );
 begin
   inherited Put( Index, Item );
 end;
