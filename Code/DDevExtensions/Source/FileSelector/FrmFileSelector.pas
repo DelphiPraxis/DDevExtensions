@@ -456,6 +456,7 @@ end;
 
 destructor TFormFileSelector.Destroy;
 begin
+  FreeAndNil(FParser);
   FFilterTexts.Free;
   inherited Destroy;
 end;
@@ -806,9 +807,10 @@ begin
 end;
 
 procedure TFormFileSelector.FormCreate(Sender: TObject);
-{$IF (CompilerVersion >= 32.0) and (CompilerVersion < 34.0)} // 10.2.2/10.3: no TControl.StyleName yet
+{$IF (CompilerVersion >= 32.0)} // 10.2.2+
 var
   ThemingServices: IOTAIDEThemingServices;
+  WindowColor: TColor;
 {$IFEND}
 begin
   inherited;
@@ -829,14 +831,13 @@ begin
   FAllData := TInfoList.Create;
   FCurrentData := TInfoList.Create(False);
   
-  {$IF CompilerVersion >= 34.0} // 10.4+: TControl.StyleName does not exist earlier
-  FStyleDark := StyleName.Contains('Dark');
-  {$ELSE}
-  {$IF CompilerVersion >= 32.0} // 10.2.2/10.3: ask the IDE for its active theme instead
+  {$IF CompilerVersion >= 32.0} // 10.2.2+: check the background color of the IDE's theme
   if Supports(BorlandIDEServices, IOTAIDEThemingServices, ThemingServices) and
-     ThemingServices.IDEThemingEnabled then
-    FStyleDark := ThemingServices.ActiveTheme.Contains('Dark');
-  {$IFEND}
+     ThemingServices.IDEThemingEnabled and (ThemingServices.StyleServices <> nil) then
+  begin
+    WindowColor := ColorToRGB(ThemingServices.StyleServices.GetSystemColor(clWindow));
+    FStyleDark := GetRValue(WindowColor) + GetGValue(WindowColor) + GetBValue(WindowColor) < 3 * 128;
+  end;
   {$IFEND}
 end;
 
@@ -875,8 +876,8 @@ begin
   end
   else
     FSortAsc := not FSortAsc;
+
   Sort;
-  UpdateData;
 end;
 
 procedure TFormFileSelector.ListViewCustomDrawItem(Sender: TCustomListView;
@@ -1202,7 +1203,7 @@ var
         if Filename <> '' then
         begin
           { Project files are prioritized }
-          Index := Files.Add(Filename);
+          Index := Files.AddObject(Filename, TObject(SameText(ExtractFileExt(Filename), '.pas')));
           FilesHash.Add(AnsiUpperCase(ChangeFileExt(ExtractFileName(Filename), '')), Index);
         end;
       end;
@@ -1307,7 +1308,7 @@ begin
             if Filename <> '' then
             begin
               { Project files are prioritized }
-              Index := Files.Add(Filename);
+              Index := Files.AddObject(Filename, TObject(True));
               FilesHash.Add(AnsiUpperCase(ChangeFileExt(ExtractFileName(Filename), '')), Index);
             end;
             Break;

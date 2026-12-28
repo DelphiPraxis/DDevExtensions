@@ -69,6 +69,7 @@ type
     procedure _Else;
     function EndIf: Boolean;
     procedure ElseIf(ASkip: Boolean);
+    function NeedsElseIfCondition: Boolean;
     procedure _If(ASkip: Boolean);
     function IfEnd: Boolean;
 
@@ -594,8 +595,8 @@ procedure TDelphiPreprocessor.ParseEndif(Token: TToken; L: TDelphiLexer);
 begin
   if FIfdefStack.Count = 0 then
     Error(RsNoIfdefOpen, [], Token)
-  else if not FIfdefStack.Endif then
-    Error(RsExpected, ['$IFEND'], Token);
+  else
+    FIfdefStack.EndIf;
 end;
 
 procedure TDelphiPreprocessor.ParseIf(Token: TToken; L: TDelphiLexer);
@@ -684,18 +685,15 @@ var
 begin
   if FIfdefStack.Count = 0 then
     Error(RsNoIfdefOpen, [], Token)
+  else if not FIfdefStack.NeedsElseIfCondition then
+    FIfdefStack.ElseIf(True)
   else
   begin
-    if FIfdefStack.Skip then
-      FIfdefStack.ElseIf(False)
-    else
-    begin
-      p := TPreprocessorIfParser.Create(Self, L);
-      try
-        FIfdefStack.ElseIf(not p.Parse);
-      finally
-        p.Free;
-      end;
+    p := TPreprocessorIfParser.Create(Self, L);
+    try
+      FIfdefStack.ElseIf(not p.Parse);
+    finally
+      p.Free;
     end;
   end;
 end;
@@ -826,18 +824,23 @@ begin
   FSkip := LOuterSkip;
 end;
 
+function TIfdefStack.NeedsElseIfCondition: Boolean;
+var
+  Item: TIfdefStackItem;
+begin
+  Item := TIfdefStackItem(FStack.Peek);
+  Result := not (Item.OuterSkip or Item.Processed);
+end;
+
 procedure TIfdefStack.ElseIf(ASkip: Boolean);
 var
   Item: TIfdefStackItem;
 begin
   Item := TIfdefStackItem(FStack.Peek);
   //Assert(not Item.ElseProceeded);
-  if not Item.Processed then
-  begin
-    Item.Skip := ASkip;
-    FSkip := Item.OuterSkip or Item.Skip;
-  end;
-  Item.IsIfdef := False; // switch to $IF mode
+  Item.Skip := Item.Processed or ASkip;
+  FSkip := Item.OuterSkip or Item.Skip;
+  Item.IsIfdef := False;
 end;
 
 procedure TIfdefStack.Ifdef(ASkip: Boolean);

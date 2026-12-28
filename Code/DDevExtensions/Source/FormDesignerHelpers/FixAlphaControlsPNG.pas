@@ -31,6 +31,9 @@ type
   public
     destructor Destroy; override;
     procedure LoadFromStream(Stream: TStream); override;
+    {$IF CompilerVersion >= 36.0}
+    class function CanLoadFromStream(Stream: TStream): Boolean; override;
+    {$IFEND}
   end;
 
 procedure SetFixAlphaControlsPNGActive(Active: Boolean);
@@ -114,6 +117,13 @@ begin
     PendingSwaps.Add(G);
   SwapTimer.Enabled := True;
 end;
+
+{$IF CompilerVersion >= 36.0}
+class function TPNGGraphic.CanLoadFromStream(Stream: TStream): Boolean;
+begin
+  Result := False;
+end;
+{$IFEND}
 
 destructor TPNGGraphic.Destroy;
 begin

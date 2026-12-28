@@ -588,7 +588,10 @@ end;
 
 function TDocModuleVirtMethodRec.CallString(Instance: TDocModule): string;
 asm
-  jmp TDocModuleVirtMethodRec.Call1 // String result is passed as hidden last parameter
+  mov eax, [rcx].TDocModuleVirtMethodRec.&VmtOffset
+  mov rcx, r8
+  mov r9, [rcx]
+  jmp [r9+rax]
 end;
 
 function TDocModuleVirtMethodRec.CallObject(Instance: TDocModule): TObject;

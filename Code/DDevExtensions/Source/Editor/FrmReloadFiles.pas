@@ -24,6 +24,10 @@ procedure InitPlugin(Unload: Boolean);
 {$ELSE}
 
 uses
+  {$IF CompilerVersion >= 29.0}
+  System.ImageList,
+  {$IFEND}
+
   Windows, Messages, SysUtils, Variants, Classes, Contnrs, Graphics, Controls, Forms, Dialogs, FrmBase,
   ComCtrls, StdCtrls, ExtCtrls, ImgList, Menus, ToolsAPI,
   DocModuleHandler;
@@ -607,8 +611,8 @@ begin
   btnCancel.Caption := SCancelButton;
   btnOk.Caption := sReloadButton;
 
-  mniSelectOnlyModifiedFiles.Caption := sReloadSelectOnlyUnmodifiedField;
-  mniSelectOnlyUnmodifiedField.Caption := sReloadSelectOnlyModifiedFiles;
+  mniSelectOnlyModifiedFiles.Caption := sReloadSelectOnlyModifiedFiles;
+  mniSelectOnlyUnmodifiedField.Caption := sReloadSelectOnlyUnmodifiedField;
   mniSelectAll.Caption := sReloadSelectAll;
   mniDeselectAll.Caption := sReloadDeselectAll;
   mniInvertSelection.Caption := sReloadInvertSelection;
