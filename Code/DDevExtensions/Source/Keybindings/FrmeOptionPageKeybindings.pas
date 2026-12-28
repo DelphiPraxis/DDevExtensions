@@ -999,7 +999,6 @@ begin
 
     if BindingResult = krUnhandled then
     begin
-      Deferred := False;
       try
         Deferred := Context.GetKeyBindingRec(BindingRec) and
           Context.KeyboardServices.GetNextBindingRec(BindingRec);
