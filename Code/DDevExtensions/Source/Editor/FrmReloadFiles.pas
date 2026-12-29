@@ -257,6 +257,29 @@ begin
       List.Delete(I);
 end;
 
+{ Some modules are never reloaded by the IDE, for example a project group. Their CanReloadFile is
+  always False and CheckFileDate stays True after an external change. The IDE ignores them. }
+function IsNeverReloadable(Module: TDocModule): Boolean;
+var
+  List: TList;
+begin
+  Result := False;
+  try
+    if not Module.CanReloadFile then
+    begin
+      List := TList.Create;
+      try
+        Module.GetDependentModules(List);
+        Result := List.Count = 0;
+      finally
+        List.Free;
+      end;
+    end;
+  except
+    // The dialog shows the module as not reloadable
+  end;
+end;
+
 {$IF CompilerVersion >= 22.0} // XE+
 procedure CheckFileDates(NoPrompt: Boolean);
 {$ELSE}
@@ -282,7 +305,11 @@ begin
       while I < ReloadModules.Count do
       begin
         Module := ReloadModules[I];
-        if IsLiveModule(Module) and Module.CheckFileDate then
+
+        if IsLiveModule(Module) and
+           Module.CheckFileDate and
+           not IsNeverReloadable(Module)
+        then
           Inc(I)
         else
           ReloadModules.Delete(I);
