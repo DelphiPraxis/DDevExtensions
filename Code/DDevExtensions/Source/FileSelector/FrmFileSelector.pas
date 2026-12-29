@@ -492,9 +492,14 @@ begin
     except
       on E: Exception do
       begin
-        if not (E is EAbort) then
-          Application.HandleException(Self);
-        FreeAndNil(FParser);
+        { Opening a file needs the parser only for the bold/underlined marks. The units that
+          were read before the parser gave up can still be used for that. }
+        if (E is EAbort) or not OpenMode then
+        begin
+          if not (E is EAbort) then
+            Application.HandleException(Self);
+          FreeAndNil(FParser);
+        end;
         FEditor := nil;
       end;
     end;
