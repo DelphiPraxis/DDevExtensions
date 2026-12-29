@@ -166,7 +166,8 @@ begin
     if (Attr < 0) or ((Attr and faReadOnly) <> 0) then
       Exit;                           // read-only: don't touch (e.g. VCS-locked)
     Data := ReadFileBytes(FileName);
-    if Data = '' then
+    // UTF-16/UCS-4 files contain #0 bytes, a byte-wise conversion would destroy them
+    if (Data = '') or (Pos(AnsiChar(#0), Data) > 0) then
       Exit;
     Norm := NormalizeToCRLF(Data, Changed);
     if Changed then
