@@ -280,6 +280,27 @@ begin
   end;
 end;
 
+{ The IDE reloads unmodified files without asking if the user switched the question off.
+  Modified files are always asked for. }
+function MustAskBeforeReload(Modules: TList): Boolean;
+var
+  I: Integer;
+  Value: Variant;
+begin
+  try
+    Value := (BorlandIDEServices as IOTAServices).GetEnvironmentOptions.Values['AskToReloadModifiedFiles'];
+  except
+    Value := Unassigned; // older IDEs can fail for an option they don't know
+  end;
+  Result := VarIsEmpty(Value) or VarIsNull(Value) or Boolean(Value);
+  I := 0;
+  while not Result and (I < Modules.Count) do
+  begin
+    Result := TDocModule(Modules[I]).IsModified;
+    Inc(I);
+  end;
+end;
+
 {$IF CompilerVersion >= 22.0} // XE+
 procedure CheckFileDates(NoPrompt: Boolean);
 {$ELSE}
@@ -318,7 +339,7 @@ begin
       if ReloadModules.Count > 0 then
       begin
         {$IF CompilerVersion >= 22.0} // XE+
-        if not NoPrompt then
+        if not NoPrompt and MustAskBeforeReload(ReloadModules) then
         {$IFEND}
         begin
           Form := TFormReloadFiles.Create(nil);
