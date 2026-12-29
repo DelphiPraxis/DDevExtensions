@@ -248,7 +248,6 @@ begin
     FEdit.CheckBoxPaletteSort.Checked := True;
     FEdit.ListBox.OnClick := ClickItem;
     FEdit.OnBeforeDropDown := BeforeDropDown;
-    FEdit.OnOptionsChanged := OptionsChanged;
 
     FTimerFilterUpdate := TTimer.Create(Self);
     FTimerFilterUpdate.Enabled := False;
@@ -256,6 +255,9 @@ begin
     FTimerFilterUpdate.OnTimer := TimerFilterUpdateTimer;
 
     LoadToolbarConfig;
+    { Must be assigned after LoadToolbarConfig. Setting the check boxes there triggers OnClick,
+      which would save the half loaded configuration and overwrite the hotkey with 0. }
+    FEdit.OnOptionsChanged := OptionsChanged;
   end;
 end;
 
