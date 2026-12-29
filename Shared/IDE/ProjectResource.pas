@@ -1073,7 +1073,7 @@ begin
       Dir := GetCurrentDir;
       try
         SetCurrentDir(ExtractFilePath(AProject.FileName));
-        LoadFromIconFile(IconFileName);
+        LoadFromIconFile(ExpandFileName(IconFileName)); // keep the full name, FFileName may be applied to other projects
       finally
         SetCurrentDir(Dir);
       end;
@@ -1085,7 +1085,7 @@ procedure TIconResource.SaveToProjectResource(AProject: IOTAProject);
 var
   Configurations: IOTAProjectOptionsConfigurations;
   BuildConfig: IOTABuildConfiguration;
-  IconFileName: string;
+  IconFileName, BdsDir: string;
   Modified: Boolean;
 begin
   if Supports(AProject.ProjectOptions, IOTAProjectOptionsConfigurations, Configurations) then
@@ -1094,12 +1094,14 @@ begin
     BuildConfig := Configurations.BaseConfiguration;
     if (BuildConfig <> nil) {and (BuildConfig.Value[sIcon_MainIcon] <> '')} then
     begin
+      // GetBinDirectory returns "bin64" in the 64-bit IDE but the default icons are in "bin"
+      BdsDir := IncludeTrailingPathDelimiter(ExpandRootMacro('$(BDS)'));
       if FFileName = '' then
         IconFileName := ''
-      else if AnsiSameText(ExtractFilePath(FFileName), (BorlandIDEServices as IOTAServices).GetBinDirectory) then
-        IconFileName := '$(BDS)\bin\' + ExtractFileName(FFileName)
+      else if AnsiSameText(Copy(FFileName, 1, Length(BdsDir)), BdsDir) then
+        IconFileName := '$(BDS)\' + Copy(FFileName, Length(BdsDir) + 1, MaxInt)
       else
-        IconFileName := ExtractRelativePath(ExtractFileDir(AProject.FileName), FFileName);
+        IconFileName := ExtractRelativePath(AProject.FileName, FFileName);
 
       if (Configurations.ActiveConfiguration <> BuildConfig) and (Configurations.ActiveConfiguration.Value[sIcon_MainIcon] <> '') then
       begin
