@@ -1673,7 +1673,7 @@ begin
     begin
       if not CharInSet(FFilterTexts[I][1], ['*', '?']) then
         FFilterTexts[I] := '*' + FFilterTexts[I];
-      if not CharInSet(FFilterTexts[I][Length(FFilterTexts[I])], ['*', '?']) then
+      if FFilterTexts[I][Length(FFilterTexts[I])] <> '*' then
         FFilterTexts[I] := FFilterTexts[I] + '*';
     end;
   end;
