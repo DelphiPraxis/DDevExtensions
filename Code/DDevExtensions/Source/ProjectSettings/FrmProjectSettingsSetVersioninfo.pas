@@ -841,6 +841,13 @@ begin
   pgcPages.ActivePageIndex := 0;
   btnClose.Anchors := [akTop, akRight];
   {$IF CompilerVersion >= 23.0} // Delphi XE2+
+    {$IF CompilerVersion >= 30.0} // Delphi 10+ (TUpDown.Max is an Integer)
+    { Version numbers go up to 65535, the form file limits the fields to 32767 }
+    udMajor.Max := High(Word);
+    udMinor.Max := High(Word);
+    udRelease.Max := High(Word);
+    udBuild.Max := High(Word);
+    {$IFEND}
   {$ELSE}
   cbxApplyToAllPlatforms.Visible := False;
   {$IFEND}
