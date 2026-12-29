@@ -905,6 +905,34 @@ begin
   end;
 end;}
 
+{ Tells why the IDE refuses to reload a module: other open modules depend on it.
+  Adds nothing for modules that the IDE never reloads, for example a project group. }
+procedure AddReloadBlockedMessage(Messages: TStrings; Module: TDocModule);
+var
+  I: Integer;
+  List: TList;
+  Names: string;
+begin
+  if not IsLiveModule(Module) then
+    Exit; // already closed
+
+  Names := '';
+  List := TList.Create;
+  try
+    Module.GetDependentModules(List);
+    for I := 0 to List.Count - 1 do
+    begin
+      if Names <> '' then
+        Names := Names + ', ';
+      Names := Names + ExtractFileName(TDocModule(List[I]).FileName);
+    end;
+  finally
+    List.Free;
+  end;
+
+  if Names <> '' then
+    Messages.AddObject(Format(sCannotUnloadModuleForm, [ExtractFileName(Module.FileName)]) + ' (' + Names + ')', Module);
+end;
 
 class procedure TFormReloadFiles.ReloadFiles(Modules: TList);
 var
@@ -970,7 +998,9 @@ begin
         try
           //Modules.Remove(Module); // handled
           if IsLiveModule(Module) and Module.CanReloadFile then
-            Module.ReloadFile;
+            Module.ReloadFile
+          else
+            AddReloadBlockedMessage(FailedModules, Module);
         except
           on E: Exception do
             FailedModules.AddObject(E.Message, Module);
@@ -1103,13 +1133,14 @@ begin
   if not IsLiveModule(AModule) then
     Exit;
 
-  CanReloadPossible := True;
   try
-    AModule.CanReloadFile;
+    CanReloadPossible := AModule.CanReloadFile;
   except
-    FCannotReloadModules.Add(AModule);
     CanReloadPossible := False;
   end;
+
+  if not CanReloadPossible then
+    FCannotReloadModules.Add(AModule);
 
   FileName := AModule.GetFileName;
 
