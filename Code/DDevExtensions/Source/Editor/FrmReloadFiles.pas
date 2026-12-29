@@ -241,6 +241,22 @@ begin
 end;
 *)
 
+// The IDE removes a module from its module list when it destroys it, so a
+// module that is no longer in the list must not be used anymore.
+function IsLiveModule(Module: Pointer): Boolean;
+begin
+  Result := (ModuleListP^ <> nil) and (ModuleListP^.IndexOf(Module) >= 0);
+end;
+
+procedure RemoveClosedModules(List: TList);
+var
+  I: Integer;
+begin
+  for I := List.Count - 1 downto 0 do
+    if not IsLiveModule(List[I]) then
+      List.Delete(I);
+end;
+
 {$IF CompilerVersion >= 22.0} // XE+
 procedure CheckFileDates(NoPrompt: Boolean);
 {$ELSE}
@@ -260,11 +276,16 @@ begin
   try
     ReloadModules := TList.Create;
     try
-      for I := 0 to Modules.Count - 1 do
+      // Work on a copy, the IDE can change its list while we use it
+      ReloadModules.Assign(Modules);
+      I := 0;
+      while I < ReloadModules.Count do
       begin
-        Module := Modules[I];
-        if Module.CheckFileDate then
-          ReloadModules.Add(Module);
+        Module := ReloadModules[I];
+        if IsLiveModule(Module) and Module.CheckFileDate then
+          Inc(I)
+        else
+          ReloadModules.Delete(I);
       end;
 
       if ReloadModules.Count > 0 then
@@ -275,11 +296,14 @@ begin
         begin
           Form := TFormReloadFiles.Create(nil);
           try
-            if not Form.ShowDialog(ReloadModules) then
+            RemoveClosedModules(ReloadModules);
+            if (ReloadModules.Count = 0) or not Form.ShowDialog(ReloadModules) then
               Exit;
           finally
             Form.Free;
           end;
+          // Modules can also be closed while the dialog is open
+          RemoveClosedModules(ReloadModules);
         end;
         // If the "normalize line endings" feature is on, fix the changed files
         // on disk before the reload reads them. External changes (git checkout,
@@ -945,7 +969,7 @@ begin
         //SimpleModules.Add(Module);
         try
           //Modules.Remove(Module); // handled
-          if Module.CanReloadFile then
+          if IsLiveModule(Module) and Module.CanReloadFile then
             Module.ReloadFile;
         except
           on E: Exception do
@@ -1076,6 +1100,9 @@ var
   Ext: string;
   CanReloadPossible: Boolean;
 begin
+  if not IsLiveModule(AModule) then
+    Exit;
+
   CanReloadPossible := True;
   try
     AModule.CanReloadFile;
