@@ -521,7 +521,12 @@ begin
 
   FResourceTypeThread := TResourceTypeThread.Create(Self);
   try
-    Result := (ShowModal in [mrOk, mrYes]) and
+    Result := ShowModal in [mrOk, mrYes];
+    { Enter is handled by the default button and can be faster than the filter timer. The list
+      must match the typed text before the selection is used. }
+    if Result and TimerFilterUpdate.Enabled then
+      TimerFilterUpdateTimer(TimerFilterUpdate);
+    Result := Result and
               ((ListView.Selected <> nil) or (ListViewInsertUnits.Items.Count > 0));
   finally
     if Assigned(FResourceTypeThread) then

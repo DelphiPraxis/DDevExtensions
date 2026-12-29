@@ -387,6 +387,8 @@ begin
   if Key = #13 then
   begin
     Key := #0;
+    if FTimerFilterUpdate.Enabled then // the list doesn't match the typed text yet
+      TimerFilterUpdateTimer(FTimerFilterUpdate);
     if FEdit.ListBox.ItemIndex <> -1 then
       ClickItem(FEdit.ListBox, True)
     else
