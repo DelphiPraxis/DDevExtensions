@@ -288,6 +288,7 @@ var
   MinLenDiff: Integer;
   MinLenDiffIndex: Integer;
   Valid: Boolean;
+  CompItem: TCompItem;
 begin
   FEdit.ListBox.AllowMouseExecute := False;
   if FEdit.ListBox.ItemIndex <> -1 then
@@ -312,8 +313,9 @@ begin
           if Filter(CompName) then
           begin
             Holder := TPaletteItemHolder.Create(PalItem);
-            FCompObjects.Add(Holder);
-            List.AddObject(CompName, TCompItem.Create(0, PaletteName, CompName, nil, Holder));
+            CompItem := TCompItem.Create(0, PaletteName, CompName, nil, Holder);
+            FCompObjects.Add(CompItem); // owns the TCompItem, which frees its Holder
+            List.AddObject(CompName, CompItem);
           end;
         end;
       end;
