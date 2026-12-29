@@ -215,6 +215,45 @@ begin
 end;
 {$ELSE}
 
+{ TPngImage.Assign(TBitmap) ignores the alpha channel of 32 bit bitmaps }
+procedure CopyAlphaChannel(Bmp: TBitmap; Png: TPngImage);
+var
+  X, Y: Integer;
+  Src, Dst: PAnsiChar;
+  HasAlpha: Boolean;
+begin
+  if Bmp.PixelFormat <> pf32bit then
+    Exit;
+
+  // If all alpha bytes are 0 the bitmap doesn't use them. Keep the picture opaque.
+  HasAlpha := False;
+  for Y := 0 to Bmp.Height - 1 do
+  begin
+    Src := Bmp.ScanLine[Y];
+    for X := 0 to Bmp.Width - 1 do
+    begin
+      if Src[X * 4 + 3] <> #0 then
+      begin
+        HasAlpha := True;
+        Break;
+      end;
+    end;
+    if HasAlpha then
+      Break;
+  end;
+  if not HasAlpha then
+    Exit;
+
+  Png.CreateAlpha;
+  for Y := 0 to Bmp.Height - 1 do
+  begin
+    Src := Bmp.ScanLine[Y];
+    Dst := PAnsiChar(Png.AlphaScanline[Y]);
+    for X := 0 to Bmp.Width - 1 do
+      Dst[X] := Src[X * 4 + 3];
+  end;
+end;
+
 {Loads the image from a stream of data}
 procedure TPNGGraphic.LoadFromStream(Stream: TStream);
 const
@@ -248,9 +287,13 @@ begin
     if found then 
       begin
       bmp := TBitmap.Create;
-      bmp.LoadFromStream( Stream );
-      Assign( bmp );
-      bmp.free;
+      try
+        bmp.LoadFromStream( Stream );
+        Assign( bmp );
+        CopyAlphaChannel( bmp, Self );
+      finally
+        bmp.free;
+      end;
 
       Changed(Self);
       QueueSwap(Self);
