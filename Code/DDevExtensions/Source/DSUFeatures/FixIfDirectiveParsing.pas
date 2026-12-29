@@ -34,7 +34,9 @@ interface
 // understand are left to the IDE, i.e. skipped as before. $ELSEIF is still
 // ignored by the IDE - a block with $ELSEIF is seen as $IF ... $ELSE.
 //
-// Nothing is written into the scanner object. The bit is pushed by handing
+// The uses clause of a .dpr is the exception, see CheckProjectUsesDirective.
+//
+// Nothing is written into the scanner object here. The bit is pushed by handing
 // the original handler an $IFDEF/$IFNDEF of a symbol nobody defines, and
 // Defined(X) is answered by the scanner itself (push $IFDEF X, look at the
 // bit, pop). Only the position of the bit stack inside the object has to be
@@ -201,6 +203,119 @@ begin
   Feed(TObject(Data), sPopEndIf);
 end;
 
+const
+  {$IFDEF CPUX64}
+  sParseUsesClause: PAnsiChar = '_ZN6Pasmgr25TPascalProjectCodeManager15ParseUsesClauseEv';
+  {$ELSE}
+  sParseUsesClause: PAnsiChar = '@Pasmgr@TPascalProjectCodeManager@ParseUsesClause$qqrv';
+  {$ENDIF}
+
+var
+  ParseUsesClauseAddr: Pointer;
+  OrgParseUsesClause: function(CodeManager: TObject): Boolean;
+  UsesIfStateOfs: Integer = -1; // like IfStateOfs, found with the first $IF of a .dpr uses clause
+
+threadvar
+  InProjectUses: Integer; // > 0 while this thread reads the uses clause of a .dpr
+
+function HookedParseUsesClause(CodeManager: TObject): Boolean;
+begin
+  Inc(InProjectUses);
+  try
+    Result := OrgParseUsesClause(CodeManager);
+  finally
+    Dec(InProjectUses);
+  end;
+end;
+
+{ Name must be upper case. P points to the directive's name }
+function IsDirective(P: PAnsiChar; const Name: AnsiString): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to Length(Name) do
+  begin
+    if AnsiChar(Byte(P^) and not $20) <> Name[I] then
+      Exit;
+    Inc(P);
+  end;
+  Result := not (P^ in ['A'..'Z', 'a'..'z', '_']);
+end;
+
+{ Lets the IDE handle an $IF and returns the offset of the DWORD into which it
+  has shifted a set bit. Returns -1 if there is not exactly one. }
+function FindIfState(Scanner: TObject; var P: PAnsiChar): Integer;
+var
+  Size, Ofs: Integer;
+  Before: array of Byte;
+  V: Cardinal;
+begin
+  Result := -1;
+  Size := Scanner.InstanceSize and not 7;
+  SetLength(Before, Size);
+  Move(Pointer(Scanner)^, Before[0], Size);
+  OrgCheckDirective(Scanner, P);
+
+  Ofs := 0;
+  while Ofs < Size do
+  begin
+    V := PCardinal(@Before[Ofs])^;
+    if (V and $80000000 = 0) and (PCardinal(PAnsiChar(Scanner) + Ofs)^ = (V shl 1) or 1)
+       {$IFDEF CPUX64}
+       // not the upper half of a pointer that has changed
+       and ((Ofs and 4 = 0) or
+            (PCardinal(@Before[Ofs - 4])^ = PCardinal(PAnsiChar(Scanner) + Ofs - 4)^))
+       {$ENDIF CPUX64} then
+    begin
+      if Result <> -1 then
+      begin
+        Result := -1; // ambiguous
+        Exit;
+      end;
+      Result := Ofs;
+    end;
+    Inc(Ofs, 4);
+  end;
+end;
+
+{ While the IDE reads the uses clause of a .dpr, the scanner records every
+  directive it is given. The recorded text goes back into the .dpr when the IDE
+  rewrites the clause (unit added, removed or renamed). So the scanner must only
+  see the directives of the file, nothing may be fed to it here.
+
+  The clause has to be read completely, but the scanner returns only the first
+  unit of a skipped block. The others would be missing in the rewritten clause.
+  So the skip bit that $IF or $ELSE has just set is cleared again. This is the
+  only place that writes into the scanner object. }
+procedure CheckProjectUsesDirective(Scanner: TObject; var P: PAnsiChar);
+var
+  IsIf: Boolean;
+  Pushed, V: Cardinal;
+  State: PCardinal;
+begin
+  IsIf := IsDirective(P, 'IF');
+  if IsIf and (UsesIfStateOfs = -1) then
+  begin
+    UsesIfStateOfs := FindIfState(Scanner, P);
+    if UsesIfStateOfs <> -1 then
+      Dec(PCardinal(PAnsiChar(Scanner) + UsesIfStateOfs)^);
+  end
+  else if (UsesIfStateOfs <> -1) and (IsIf or IsDirective(P, 'ELSE')) then
+  begin
+    State := PCardinal(PAnsiChar(Scanner) + UsesIfStateOfs);
+    V := State^;
+    if IsIf then
+      V := V shl 1;
+    Pushed := V or 1;
+    OrgCheckDirective(Scanner, P);
+    if (V and 1 = 0) and (State^ = Pushed) then
+      State^ := V;
+  end
+  else
+    OrgCheckDirective(Scanner, P);
+end;
+
 procedure HookedCheckDirective(Scanner: TObject; var P: PAnsiChar);
 var
   Start, Stop: PAnsiChar;
@@ -208,6 +323,13 @@ var
   Cond: Boolean;
 begin
   Start := P;
+
+  if (InProjectUses > 0) and (Start <> nil) then
+  begin
+    CheckProjectUsesDirective(Scanner, P);
+    Exit;
+  end;
+
   if (ScannerMode <> smDisabled) and (Start <> nil) and
      (Start[0] in ['I', 'i']) and (Start[1] in ['F', 'f']) and
      not (Start[2] in ['A'..'Z', 'a'..'z', '_']) then
@@ -265,13 +387,24 @@ begin
     if Lib <> 0 then
       CheckDirectiveAddr := GetProcAddress(Lib, sCheckDirective);
     if CheckDirectiveAddr <> nil then
+    begin
+      ParseUsesClauseAddr := GetProcAddress(Lib, sParseUsesClause);
+      if ParseUsesClauseAddr <> nil then
+        @OrgParseUsesClause := RedirectOrgCall(ParseUsesClauseAddr, @HookedParseUsesClause);
       @OrgCheckDirective := RedirectOrgCall(CheckDirectiveAddr, @HookedCheckDirective);
+    end;
   end
   else
   begin
     RestoreOrgCall(CheckDirectiveAddr, @OrgCheckDirective);
     @OrgCheckDirective := nil;
     CheckDirectiveAddr := nil;
+    if ParseUsesClauseAddr <> nil then
+    begin
+      RestoreOrgCall(ParseUsesClauseAddr, @OrgParseUsesClause);
+      @OrgParseUsesClause := nil;
+      ParseUsesClauseAddr := nil;
+    end;
   end;
 end;
 
