@@ -639,7 +639,12 @@ begin
       if Result = '' then
       begin
         Reg.RootKey := RootKey;
-        Reg.Access := KEY_WOW64_RES;
+        // Look into the other registry view. Both flags together (KEY_WOW64_RES) are an invalid parameter
+        {$IFDEF CPUX64}
+        Reg.Access := KEY_WOW64_32KEY;
+        {$ELSE}
+        Reg.Access := KEY_WOW64_64KEY;
+        {$ENDIF CPUX64}
         if Reg.OpenKeyReadOnly(Key) then
         begin
           if Reg.ValueExists(Value) then
@@ -695,6 +700,13 @@ begin
   begin
     // Beyond Compare Lite (BDS Edition)
     FDiffer := ExtractFilePath(ParamStr(0)) + 'BCompareLite.exe';
+
+    {$IFDEF CPUX64}
+    // The 64-bit IDE runs in "bin64" but the tool is only installed in "bin"
+    if not FileExists(FDiffer) then
+      FDiffer := ExtractFilePath(ExtractFileDir(ParamStr(0))) + 'bin\BCompareLite.exe';
+    {$ENDIF CPUX64}
+
     if FileExists(FDiffer) then
       FDiffer := '"' + FDiffer + '" %base %mine /title1=%basename /title2=%minename'
     else
