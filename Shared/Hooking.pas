@@ -1617,11 +1617,13 @@ begin
   if OrgCall = nil then
     Exit;
 
-  OrgProc := GetActualAddr(OrgProc);
-
   {$IFDEF CPUX64}
   StartCodeSize := GetStartCodeSize(OrgCall, 14, @OffsetTable);
+  // OrgProc starts with our own "jmp [rip+0]" now and GetActualAddr would follow it into the hook
+  // function. The jump at the end of the OrgCall code leads back to OrgProc + StartCodeSize.
+  OrgProc := Pointer(PUInt64(PAnsiChar(OrgCall) + StartCodeSize + 6)^ - UInt64(StartCodeSize));
   {$ELSE}
+  OrgProc := GetActualAddr(OrgProc);
   StartCodeSize := GetStartCodeSize(OrgCall, 5, @OffsetTable);
   {$ENDIF}
 
