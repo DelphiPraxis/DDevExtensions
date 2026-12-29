@@ -183,6 +183,15 @@ begin
   end;
 end;
 
+{ ExtractStrings() treats ' and " as quote characters. A value like "Robert's Software"
+  would swallow all keys that follow. Split the keys like the IDE does. }
+procedure ExtractVersionKeys(const Keys: string; List: TStrings);
+begin
+  List.Delimiter := ';';
+  List.StrictDelimiter := True;
+  List.DelimitedText := Keys;
+end;
+
 function GetProjectVersion(Project: IOTAProject): TProjectVersion;
 var
   Configurations: IOTAProjectOptionsConfigurations;
@@ -207,7 +216,7 @@ begin
 
       VerInfoKeys := TStringList.Create;
       try
-        ExtractStrings([';'], [], PChar(BuildConfig.Value[sVerInfo_Keys]), VerInfoKeys);
+        ExtractVersionKeys(BuildConfig.Value[sVerInfo_Keys], VerInfoKeys);
         Result.FileVersionStr := VerInfoKeys.Values['FileVersion'];
         Result.ProductVersionStr := VerInfoKeys.Values['ProductVersion'];
         Result.ProductName := VerInfoKeys.Values['ProductName'];
@@ -264,7 +273,7 @@ begin
           VerInfoKeys := TStringList.Create;
           try
             OrgKeys := BuildConfig.Value[sVerInfo_Keys];
-            ExtractStrings([';'], [], PChar(OrgKeys), VerInfoKeys);
+            ExtractVersionKeys(OrgKeys, VerInfoKeys);
 
             VerInfoKeys.Values['FileVersion'] := Version.FileVersionStr;
             VerInfoKeys.Values['ProductVersion'] := Version.ProductVersionStr;
@@ -321,7 +330,7 @@ begin
       VerInfoKeys := TStringList.Create;
       try
         OrgKeys := BuildConfig.Value[sVerInfo_Keys];
-        ExtractStrings([';'], [], PChar(OrgKeys), VerInfoKeys);
+        ExtractVersionKeys(OrgKeys, VerInfoKeys);
 
         VerInfoKeys.Values[AKey] := AValue;
 
