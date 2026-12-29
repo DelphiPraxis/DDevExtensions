@@ -187,7 +187,9 @@ var
   Group: IOTAProjectGroup;
   I: Integer;
   PlatformName: string;
+  {$IFNDEF CPUX64}
   MemCounters: TProcessMemoryCounters;
+  {$ENDIF ~CPUX64}
   NeedReleaseMem: Boolean;
 begin
   if ClearOtherStatesEnabled then

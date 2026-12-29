@@ -25,6 +25,12 @@ uses
   ;
 
 type
+  {$IF CompilerVersion >= 36.0} // Delphi 12+ indexes TList with NativeInt
+  TListIndex = NativeInt;
+  {$ELSE}
+  TListIndex = Integer;
+  {$IFEND}
+
   {$IFNDEF UNICODE}
   TWMNotifyLV = TWMNotify; // pre-2009 ComCtrls has no TWMNotifyLV
   {$ENDIF}
@@ -51,9 +57,9 @@ type
 
   TInfoList = class(TObjectList)
   private
-    function GetItem(Index: Integer): TInfo;
+    function GetItem(Index: TListIndex): TInfo;
   public
-    property Items[Index: Integer]: TInfo read GetItem; default;
+    property Items[Index: TListIndex]: TInfo read GetItem; default;
   end;
 
   TFormFileSelector = class;
@@ -248,7 +254,7 @@ end;
 
 { TInfoList }
 
-function TInfoList.GetItem(Index: Integer): TInfo;
+function TInfoList.GetItem(Index: TListIndex): TInfo;
 begin
   Result := TInfo(inherited Items[Index]);
 end;
@@ -486,9 +492,14 @@ begin
     except
       on E: Exception do
       begin
-        if not (E is EAbort) then
-          Application.HandleException(Self);
-        FreeAndNil(FParser);
+        { Opening a file needs the parser only for the bold/underlined marks. The units that
+          were read before the parser gave up can still be used for that. }
+        if (E is EAbort) or not OpenMode then
+        begin
+          if not (E is EAbort) then
+            Application.HandleException(Self);
+          FreeAndNil(FParser);
+        end;
         FEditor := nil;
       end;
     end;
@@ -510,7 +521,12 @@ begin
 
   FResourceTypeThread := TResourceTypeThread.Create(Self);
   try
-    Result := (ShowModal in [mrOk, mrYes]) and
+    Result := ShowModal in [mrOk, mrYes];
+    { Enter is handled by the default button and can be faster than the filter timer. The list
+      must match the typed text before the selection is used. }
+    if Result and TimerFilterUpdate.Enabled then
+      TimerFilterUpdateTimer(TimerFilterUpdate);
+    Result := Result and
               ((ListView.Selected <> nil) or (ListViewInsertUnits.Items.Count > 0));
   finally
     if Assigned(FResourceTypeThread) then
@@ -1657,7 +1673,7 @@ begin
     begin
       if not CharInSet(FFilterTexts[I][1], ['*', '?']) then
         FFilterTexts[I] := '*' + FFilterTexts[I];
-      if not CharInSet(FFilterTexts[I][Length(FFilterTexts[I])], ['*', '?']) then
+      if FFilterTexts[I][Length(FFilterTexts[I])] <> '*' then
         FFilterTexts[I] := FFilterTexts[I] + '*';
     end;
   end;

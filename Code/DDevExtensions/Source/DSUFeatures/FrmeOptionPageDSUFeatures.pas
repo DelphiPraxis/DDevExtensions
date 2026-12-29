@@ -897,7 +897,25 @@ end;
 {$IF CompilerVersion >= 21.0} // Delphi 2010+
 procedure TDSUFeaturesConfig.SetDisableSourceFormatterHotkey(Value: Boolean);
 var
-  TogetherCommands: TComponent;
+  FormatterModule: TComponent;
+
+  function UpdateAction(const ActionName: string): TAction;
+  begin
+    Result := TAction(FormatterModule.FindComponent(ActionName));
+    if Result <> nil then
+    begin
+      if FFormatSourceOrgShortCut = 0 then
+        FFormatSourceOrgShortCut := Result.ShortCut;
+
+      if FDisableSourceFormatterHotkey then
+        Result.ShortCut := 0
+      else
+        Result.ShortCut := FFormatSourceOrgShortCut;
+    end;
+  end;
+
+var
+  I: Integer;
   actnFormatSource: TAction;
   MenuItem: TMenuItem;
 begin
@@ -905,23 +923,30 @@ begin
   begin
     FDisableSourceFormatterHotkey := Value;
 
-    TogetherCommands := Application.FindComponent('TogetherCommands');
-    if TogetherCommands <> nil then
+    FormatterModule := Application.FindComponent('TogetherCommands');
+    if FormatterModule <> nil then
     begin
-      actnFormatSource := TAction(TogetherCommands.FindComponent('actnFormatSource'));
+      actnFormatSource := UpdateAction('actnFormatSource');
       if actnFormatSource <> nil then
       begin
-        if FFormatSourceOrgShortCut = 0 then
-          FFormatSourceOrgShortCut := actnFormatSource.ShortCut;
-
-        if FDisableSourceFormatterHotkey then
-          actnFormatSource.ShortCut := 0
-        else
-          actnFormatSource.ShortCut := FFormatSourceOrgShortCut;
-
         MenuItem := TMenuItem(Application.MainForm.FindComponent('mnuFormatSource'));
         if (MenuItem <> nil) and (MenuItem.Action <> nil) then
           TAction(MenuItem.Action).ShortCut := actnFormatSource.ShortCut;
+      end;
+    end
+    else
+    begin
+      // Newer IDEs (seen in Delphi 13): the formatter has its own data module in
+      // coreide. It has no owner, so only Screen knows it. Both actions have Ctrl+D.
+      for I := 0 to Screen.DataModuleCount - 1 do
+      begin
+        if Screen.DataModules[I].ClassName = 'TFormatterActions' then
+        begin
+          FormatterModule := Screen.DataModules[I];
+          UpdateAction('actFormatSource');
+          UpdateAction('actFormatSource2');
+          Break;
+        end;
       end;
     end;
   end;

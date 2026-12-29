@@ -107,6 +107,7 @@ begin
     begin
       if not IsFeedPackage(Names[I]) then
         Continue;
+      Dst.CloseKey; // otherwise a second match ends up in a nested key
       if not Dst.OpenKey(DstKey, True) then
         Exit;
       Dst.WriteString(Names[I], Src.ReadString(Names[I]));
@@ -144,6 +145,7 @@ begin
         Continue;
       Names.Clear;
       Reg.GetValueNames(Names);
+      Reg.CloseKey; // otherwise the next key is opened relative to this one
       for I := 0 to Names.Count - 1 do
         if IsFeedPackage(Names[I]) then
         begin

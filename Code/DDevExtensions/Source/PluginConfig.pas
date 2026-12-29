@@ -279,7 +279,7 @@ begin
                     begin
                       N := Node.ChildNodes.FindNode(PropName);
                       if N <> nil then
-                        TStrings(Obj).CommaText := N.NodeValue;
+                        TStrings(Obj).CommaText := VarToStr(N.NodeValue); // NodeValue is Null for an empty list
                     end;
                   end;
               end;

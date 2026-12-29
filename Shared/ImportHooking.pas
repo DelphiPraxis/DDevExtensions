@@ -59,6 +59,12 @@ const
 
 // API hooking classes
 type
+  {$IF CompilerVersion >= 36.0} // Delphi 12+ indexes TList with NativeInt
+  TListIndex = NativeInt;
+  {$ELSE}
+  TListIndex = Integer;
+  {$IFEND}
+
   {$IF not declared(SIZE_T)}
   SIZE_T = DWORD;
   {$IFEND}
@@ -88,7 +94,7 @@ type
 
   TJclPeMapImgHooks = class(TObjectList)
   private
-    function GetItems(Index: Integer): TJclPeMapImgHookItem;
+    function GetItems(Index: TListIndex): TJclPeMapImgHookItem;
     function GetItemFromOriginalAddress(BaseAddress, OriginalAddress: Pointer): TJclPeMapImgHookItem;
     function GetItemFromNewAddress(NewAddress: Pointer): TJclPeMapImgHookItem;
   public
@@ -110,7 +116,7 @@ type
     class function GetImportEntryPtr(Base: Pointer; const ModuleName: string; FromProc: Pointer): PPointer;
     function UnhookByNewAddress(NewAddress: Pointer): Boolean;
     procedure UnhookByBaseAddress(BaseAddress: Pointer);
-    property Items[Index: Integer]: TJclPeMapImgHookItem read GetItems; default;
+    property Items[Index: TListIndex]: TJclPeMapImgHookItem read GetItems; default;
     property ItemFromOriginalAddress[BaseAddress, OriginalAddress: Pointer]: TJclPeMapImgHookItem read GetItemFromOriginalAddress;
     property ItemFromNewAddress[NewAddress: Pointer]: TJclPeMapImgHookItem read GetItemFromNewAddress;
   end;
@@ -305,7 +311,7 @@ end;
 
 { TJclPeMapImgHooks }
 
-function TJclPeMapImgHooks.GetItems(Index: Integer): TJclPeMapImgHookItem;
+function TJclPeMapImgHooks.GetItems(Index: TListIndex): TJclPeMapImgHookItem;
 begin
   Result := TJclPeMapImgHookItem(inherited Items[Index]);
 end;

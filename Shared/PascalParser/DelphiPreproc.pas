@@ -123,6 +123,7 @@ type
     procedure ParseElseif(Token: TToken; L: TDelphiLexer);
     procedure ParseIf(Token: TToken; L: TDelphiLexer);
     procedure ParseIfEnd(Token: TToken; L: TDelphiLexer);
+    function EvalCondition(L: TDelphiLexer): Boolean;
     procedure ParseInclude(Token: TToken; L: TDelphiLexer);
   public
     constructor Create(const AFilename: string; const Text: UTF8String);
@@ -599,21 +600,31 @@ begin
     FIfdefStack.EndIf;
 end;
 
-procedure TDelphiPreprocessor.ParseIf(Token: TToken; L: TDelphiLexer);
+function TDelphiPreprocessor.EvalCondition(L: TDelphiLexer): Boolean;
 var
   p: TPreprocessorIfParser;
+begin
+  p := TPreprocessorIfParser.Create(Self, L);
+  try
+    try
+      Result := p.Parse;
+    except
+      // SizeOf(), Declared(Unit.Ident), ... are not supported. Treat them as False
+      // instead of aborting the whole parsing.
+      on Exception do
+        Result := False;
+    end;
+  finally
+    p.Free;
+  end;
+end;
+
+procedure TDelphiPreprocessor.ParseIf(Token: TToken; L: TDelphiLexer);
 begin
   if FIfdefStack.Skip then
     FIfdefStack._If(False)
   else
-  begin
-    p := TPreprocessorIfParser.Create(Self, L);
-    try
-      FIfdefStack._If(not p.Parse);
-    finally
-      p.Free;
-    end;
-  end;
+    FIfdefStack._If(not EvalCondition(L));
 end;
 
 procedure TDelphiPreprocessor.ParseIfdef(Token: TToken; L: TDelphiLexer);
@@ -680,22 +691,13 @@ begin
 end;
 
 procedure TDelphiPreprocessor.ParseElseif(Token: TToken; L: TDelphiLexer);
-var
-  p: TPreprocessorIfParser;
 begin
   if FIfdefStack.Count = 0 then
     Error(RsNoIfdefOpen, [], Token)
   else if not FIfdefStack.NeedsElseIfCondition then
     FIfdefStack.ElseIf(True)
   else
-  begin
-    p := TPreprocessorIfParser.Create(Self, L);
-    try
-      FIfdefStack.ElseIf(not p.Parse);
-    finally
-      p.Free;
-    end;
-  end;
+    FIfdefStack.ElseIf(not EvalCondition(L));
 end;
 
 procedure TDelphiPreprocessor.ParseDefine(Token: TToken; L: TDelphiLexer);

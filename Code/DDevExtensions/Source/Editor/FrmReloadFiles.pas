@@ -241,6 +241,66 @@ begin
 end;
 *)
 
+// The IDE removes a module from its module list when it destroys it, so a
+// module that is no longer in the list must not be used anymore.
+function IsLiveModule(Module: Pointer): Boolean;
+begin
+  Result := (ModuleListP^ <> nil) and (ModuleListP^.IndexOf(Module) >= 0);
+end;
+
+procedure RemoveClosedModules(List: TList);
+var
+  I: Integer;
+begin
+  for I := List.Count - 1 downto 0 do
+    if not IsLiveModule(List[I]) then
+      List.Delete(I);
+end;
+
+{ Some modules are never reloaded by the IDE, for example a project group. Their CanReloadFile is
+  always False and CheckFileDate stays True after an external change. The IDE ignores them. }
+function IsNeverReloadable(Module: TDocModule): Boolean;
+var
+  List: TList;
+begin
+  Result := False;
+  try
+    if not Module.CanReloadFile then
+    begin
+      List := TList.Create;
+      try
+        Module.GetDependentModules(List);
+        Result := List.Count = 0;
+      finally
+        List.Free;
+      end;
+    end;
+  except
+    // The dialog shows the module as not reloadable
+  end;
+end;
+
+{ The IDE reloads unmodified files without asking if the user switched the question off.
+  Modified files are always asked for. }
+function MustAskBeforeReload(Modules: TList): Boolean;
+var
+  I: Integer;
+  Value: Variant;
+begin
+  try
+    Value := (BorlandIDEServices as IOTAServices).GetEnvironmentOptions.Values['AskToReloadModifiedFiles'];
+  except
+    Value := Unassigned; // older IDEs can fail for an option they don't know
+  end;
+  Result := VarIsEmpty(Value) or VarIsNull(Value) or Boolean(Value);
+  I := 0;
+  while not Result and (I < Modules.Count) do
+  begin
+    Result := TDocModule(Modules[I]).IsModified;
+    Inc(I);
+  end;
+end;
+
 {$IF CompilerVersion >= 22.0} // XE+
 procedure CheckFileDates(NoPrompt: Boolean);
 {$ELSE}
@@ -260,26 +320,38 @@ begin
   try
     ReloadModules := TList.Create;
     try
-      for I := 0 to Modules.Count - 1 do
+      // Work on a copy, the IDE can change its list while we use it
+      ReloadModules.Assign(Modules);
+      I := 0;
+      while I < ReloadModules.Count do
       begin
-        Module := Modules[I];
-        if Module.CheckFileDate then
-          ReloadModules.Add(Module);
+        Module := ReloadModules[I];
+
+        if IsLiveModule(Module) and
+           Module.CheckFileDate and
+           not IsNeverReloadable(Module)
+        then
+          Inc(I)
+        else
+          ReloadModules.Delete(I);
       end;
 
       if ReloadModules.Count > 0 then
       begin
         {$IF CompilerVersion >= 22.0} // XE+
-        if not NoPrompt then
+        if not NoPrompt and MustAskBeforeReload(ReloadModules) then
         {$IFEND}
         begin
           Form := TFormReloadFiles.Create(nil);
           try
-            if not Form.ShowDialog(ReloadModules) then
+            RemoveClosedModules(ReloadModules);
+            if (ReloadModules.Count = 0) or not Form.ShowDialog(ReloadModules) then
               Exit;
           finally
             Form.Free;
           end;
+          // Modules can also be closed while the dialog is open
+          RemoveClosedModules(ReloadModules);
         end;
         // If the "normalize line endings" feature is on, fix the changed files
         // on disk before the reload reads them. External changes (git checkout,
@@ -588,7 +660,12 @@ begin
       if Result = '' then
       begin
         Reg.RootKey := RootKey;
-        Reg.Access := KEY_WOW64_RES;
+        // Look into the other registry view. Both flags together (KEY_WOW64_RES) are an invalid parameter
+        {$IFDEF CPUX64}
+        Reg.Access := KEY_WOW64_32KEY;
+        {$ELSE}
+        Reg.Access := KEY_WOW64_64KEY;
+        {$ENDIF CPUX64}
         if Reg.OpenKeyReadOnly(Key) then
         begin
           if Reg.ValueExists(Value) then
@@ -644,6 +721,13 @@ begin
   begin
     // Beyond Compare Lite (BDS Edition)
     FDiffer := ExtractFilePath(ParamStr(0)) + 'BCompareLite.exe';
+
+    {$IFDEF CPUX64}
+    // The 64-bit IDE runs in "bin64" but the tool is only installed in "bin"
+    if not FileExists(FDiffer) then
+      FDiffer := ExtractFilePath(ExtractFileDir(ParamStr(0))) + 'bin\BCompareLite.exe';
+    {$ENDIF CPUX64}
+
     if FileExists(FDiffer) then
       FDiffer := '"' + FDiffer + '" %base %mine /title1=%basename /title2=%minename'
     else
@@ -881,6 +965,34 @@ begin
   end;
 end;}
 
+{ Tells why the IDE refuses to reload a module: other open modules depend on it.
+  Adds nothing for modules that the IDE never reloads, for example a project group. }
+procedure AddReloadBlockedMessage(Messages: TStrings; Module: TDocModule);
+var
+  I: Integer;
+  List: TList;
+  Names: string;
+begin
+  if not IsLiveModule(Module) then
+    Exit; // already closed
+
+  Names := '';
+  List := TList.Create;
+  try
+    Module.GetDependentModules(List);
+    for I := 0 to List.Count - 1 do
+    begin
+      if Names <> '' then
+        Names := Names + ', ';
+      Names := Names + ExtractFileName(TDocModule(List[I]).FileName);
+    end;
+  finally
+    List.Free;
+  end;
+
+  if Names <> '' then
+    Messages.AddObject(Format(sCannotUnloadModuleForm, [ExtractFileName(Module.FileName)]) + ' (' + Names + ')', Module);
+end;
 
 class procedure TFormReloadFiles.ReloadFiles(Modules: TList);
 var
@@ -945,8 +1057,10 @@ begin
         //SimpleModules.Add(Module);
         try
           //Modules.Remove(Module); // handled
-          if Module.CanReloadFile then
-            Module.ReloadFile;
+          if IsLiveModule(Module) and Module.CanReloadFile then
+            Module.ReloadFile
+          else
+            AddReloadBlockedMessage(FailedModules, Module);
         except
           on E: Exception do
             FailedModules.AddObject(E.Message, Module);
@@ -1076,13 +1190,17 @@ var
   Ext: string;
   CanReloadPossible: Boolean;
 begin
-  CanReloadPossible := True;
+  if not IsLiveModule(AModule) then
+    Exit;
+
   try
-    AModule.CanReloadFile;
+    CanReloadPossible := AModule.CanReloadFile;
   except
-    FCannotReloadModules.Add(AModule);
     CanReloadPossible := False;
   end;
+
+  if not CanReloadPossible then
+    FCannotReloadModules.Add(AModule);
 
   FileName := AModule.GetFileName;
 

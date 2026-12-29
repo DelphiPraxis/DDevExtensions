@@ -248,7 +248,6 @@ begin
     FEdit.CheckBoxPaletteSort.Checked := True;
     FEdit.ListBox.OnClick := ClickItem;
     FEdit.OnBeforeDropDown := BeforeDropDown;
-    FEdit.OnOptionsChanged := OptionsChanged;
 
     FTimerFilterUpdate := TTimer.Create(Self);
     FTimerFilterUpdate.Enabled := False;
@@ -256,6 +255,9 @@ begin
     FTimerFilterUpdate.OnTimer := TimerFilterUpdateTimer;
 
     LoadToolbarConfig;
+    { Must be assigned after LoadToolbarConfig. Setting the check boxes there triggers OnClick,
+      which would save the half loaded configuration and overwrite the hotkey with 0. }
+    FEdit.OnOptionsChanged := OptionsChanged;
   end;
 end;
 
@@ -286,6 +288,7 @@ var
   MinLenDiff: Integer;
   MinLenDiffIndex: Integer;
   Valid: Boolean;
+  CompItem: TCompItem;
 begin
   FEdit.ListBox.AllowMouseExecute := False;
   if FEdit.ListBox.ItemIndex <> -1 then
@@ -310,8 +313,9 @@ begin
           if Filter(CompName) then
           begin
             Holder := TPaletteItemHolder.Create(PalItem);
-            FCompObjects.Add(Holder);
-            List.AddObject(CompName, TCompItem.Create(0, PaletteName, CompName, nil, Holder));
+            CompItem := TCompItem.Create(0, PaletteName, CompName, nil, Holder);
+            FCompObjects.Add(CompItem); // owns the TCompItem, which frees its Holder
+            List.AddObject(CompName, CompItem);
           end;
         end;
       end;
@@ -387,6 +391,8 @@ begin
   if Key = #13 then
   begin
     Key := #0;
+    if FTimerFilterUpdate.Enabled then // the list doesn't match the typed text yet
+      TimerFilterUpdateTimer(FTimerFilterUpdate);
     if FEdit.ListBox.ItemIndex <> -1 then
       ClickItem(FEdit.ListBox, True)
     else

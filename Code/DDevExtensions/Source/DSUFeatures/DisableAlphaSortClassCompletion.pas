@@ -106,12 +106,14 @@ type
 
 var
   OrgTClassSymbol_MethodAddPos: function(Instance: TClassSymbol; const Name: string): Integer;
+  {$IFNDEF CPUX64} // used only by the 32-bit hook
   OrgTSortedThingList_SetSorted: Pointer;
   OrgTTableIterator_Ctor: Pointer;
   OrgTTableIterator_GetSymbol: Pointer;
 
   CallAddrTSortedThingList_SetSortedP: PByte;
   CompleteMethodSymbolTableIteratorP: PByte;
+  {$ENDIF ~CPUX64}
 
 {$IFNDEF CPUX64}
 function TClassSymbol_MethodAddPos(Instance: TClassSymbol; const Name: string): Integer;
