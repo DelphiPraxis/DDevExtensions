@@ -238,7 +238,9 @@ begin
     Pt := ClientToScreen(Point(0, Height));
   end;
 
-  SetWindowPos(Panel.Handle, HWND_TOPMOST, Pt.X, Pt.Y, Panel.Width + 2, Panel.Height + 2, SWP_NOACTIVATE);
+  { No "+ 2" here: the VCL reads the window size back into Panel.Width/Height, so the popup would
+    grow with every call. }
+  SetWindowPos(Panel.Handle, HWND_TOPMOST, Pt.X, Pt.Y, Panel.Width, Panel.Height, SWP_NOACTIVATE);
 end;
 
 procedure TDropDownEditBase.DropDown;
