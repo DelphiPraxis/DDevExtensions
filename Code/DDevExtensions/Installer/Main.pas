@@ -416,6 +416,8 @@ var
       InstallFile(InstallDir, InterceptorName);
       InstallFile(InstallDir, BaseName + '.dll');
       InstallFile(InstallDir, BaseName + '.map', False);
+      if Suffix = '' then
+        InstallFile(InstallDir, 'F12Break64.exe', False); // the 32-bit IDE needs it for 64-bit programs
       RegisterExpert(EnvData, ExpertsKey, 'DDevExtensions', InstallDir + PathDelim + BaseName + '.dll');
     end;
   end;
@@ -464,7 +466,10 @@ begin
     UninstallFile(InstallDir, Format('DDevExtensions%s_64.map', [EnvData.Version]));
 
     if not IsPluginLeft(False) then
+    begin
       UninstallFile(InstallDir, 'CompileInterceptorW.dll');
+      UninstallFile(InstallDir, 'F12Break64.exe');
+    end;
 
     if not IsPluginLeft(True) then
       UninstallFile(InstallDir, 'CompileInterceptorW64.dll');
