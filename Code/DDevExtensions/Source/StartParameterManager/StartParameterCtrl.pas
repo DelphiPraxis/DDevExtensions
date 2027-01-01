@@ -269,13 +269,12 @@ end;
 class function TStartParameterControl.GetActiveParams(var Params: string; AllowReload: Boolean): Boolean;
 begin
   Params := '';
+  if AllowReload and not IsDefaultParams then
+    GlobalStartParameterControl.UpdateStartParameters(nil);
+  // The update selects the default entry if the active parameter was removed or renamed
   Result := not IsDefaultParams;
   if Result then
-  begin
-    if AllowReload then
-      GlobalStartParameterControl.UpdateStartParameters(nil);
     Params := (GlobalStartParameterControl.Items.Objects[GlobalStartParameterControl.ItemIndex] as TStartParam).ResolvedValue;
-  end;
 end;
 
 class function TStartParameterControl.IsDefaultParams: Boolean;
