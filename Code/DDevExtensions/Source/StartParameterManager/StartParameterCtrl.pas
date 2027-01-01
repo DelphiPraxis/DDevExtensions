@@ -45,6 +45,7 @@ type
     FNotifier: Integer;
     FProjectParams: TObjectList;
     FActiveParams: TProjectParameters;
+    FInSetFocus: Boolean;
     function FindProject(const AProject: IOTAProject): TProjectParameters;
     procedure DoEditFileClick(Sender: TObject);
   protected
@@ -660,10 +661,14 @@ end;
 procedure TStartParameterControl.WMSetFocus(var Msg: TWMSetFocus);
 begin
   inherited;
+  if FInSetFocus then // an error message was closed and gave the focus back
+    Exit;
+  FInSetFocus := True;
   try
     UpdateStartParameters(nil);
   except
   end;
+  FInSetFocus := False;
 end;
 
 procedure TStartParameterControl.CMHintShow(var Msg: TCMHintShow);
