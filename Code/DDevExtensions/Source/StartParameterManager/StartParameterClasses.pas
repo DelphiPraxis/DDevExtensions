@@ -1073,9 +1073,9 @@ begin
           else if SameText(S, 'MonthName') then
             NewS := FormatDateTime('mmmm', Date)
           else if SameText(S, 'LastMonthShortName') then
-            NewS := FormatDateTime('mmm', IncMonth(Date))
+            NewS := FormatDateTime('mmm', IncMonth(Date, -1))
           else if SameText(S, 'LastMonthName') then
-            NewS := FormatDateTime('mmmm', IncMonth(Date))
+            NewS := FormatDateTime('mmmm', IncMonth(Date, -1))
           else if SameText(S, 'LastYear') then
             NewS := IntToStr(YearOf(Date) - 1)
           else
