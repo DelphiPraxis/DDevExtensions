@@ -1012,14 +1012,20 @@ end;
 
 function TStartParamList.Reload: Boolean;
 var
+  LFileName: string;
   NewFileDate: TDateTime;
   I: Integer;
 begin
-  if FileName <> '' then
+  LFileName := FileName;
+  // An included file has no FileName if it didn't exist or couldn't be read the last time
+  if (LFileName = '') and (Parent <> nil) then
+    LFileName := Parent.ResolvedFileName;
+
+  if LFileName <> '' then
   begin
-    Result := FileAge(FileName, NewFileDate) and (NewFileDate <> FFileTime);
+    Result := FileAge(LFileName, NewFileDate) and (NewFileDate <> FFileTime);
     if Result then
-      LoadFromFile(FFileName)
+      LoadFromFile(LFileName)
     else
     begin
       for I := 0 to Count - 1 do
@@ -1130,6 +1136,7 @@ begin
     raise EStartParameterError.CreateRes(@RsMaxIncludeRecursionReached);
 
   FFileName := '';
+  FFileTime := 0;
   FItems.Clear;
   if FXmlDoc = nil then
     RequireXmlDoc;
