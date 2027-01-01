@@ -73,7 +73,7 @@ inherited FrameOptionPageKeybindings: TFrameOptionPageKeybindings
     end
     object cbxShiftF3: TCheckBox
       Left = 24
-      Top = 192
+      Top = 215
       Width = 174
       Height = 17
       Hint = 
@@ -82,7 +82,7 @@ inherited FrameOptionPageKeybindings: TFrameOptionPageKeybindings
       Caption = 'Shift-F3 for reverse search'
       ParentShowHint = False
       ShowHint = True
-      TabOrder = 8
+      TabOrder = 9
       Visible = False
     end
     object chkMoveLineBlock: TCheckBox
@@ -108,6 +108,17 @@ inherited FrameOptionPageKeybindings: TFrameOptionPageKeybindings
       ParentShowHint = False
       ShowHint = True
       TabOrder = 7
+    end
+    object chkZoomEditor: TCheckBox
+      Left = 24
+      Top = 192
+      Width = 241
+      Height = 17
+      Hint = 'Alt+Z does the same as a double-click on the editor tab.'
+      Caption = 'Zoom docked editor on Alt+Z'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 8
     end
   end
   inherited pnlDescription: TPanel
