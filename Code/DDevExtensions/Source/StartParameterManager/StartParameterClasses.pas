@@ -168,9 +168,6 @@ type
   private
     FName: string;
     FValue: string;
-
-    FResolved: Boolean;
-    FResolvedValue: string;
     function GetResolvedValue: string;
     procedure SetValue(const AValue: string);
     procedure SetName(const Value: string);
@@ -724,12 +721,7 @@ end;
 
 function TStartParam.GetResolvedValue: string;
 begin
-  if not FResolved then
-  begin
-    FResolved := True;
-    FResolvedValue := FOwner.ResolveValue(Self, Value);
-  end;
-  Result := FResolvedValue
+  Result := FOwner.ResolveValue(Self, Value); // the macros can come from another file
 end;
 
 procedure TStartParam.LoadFromXml(ANode: IXMLNode; AErrors: TStrings);
@@ -1029,8 +1021,11 @@ begin
     else
     begin
       for I := 0 to Count - 1 do
+      begin
+        Items[I].FConditionEvalValue := -1; // it can depend on another file
         if Items[I] is TStartParamInclude then
           Result := TStartParamInclude(Items[I]).StartParamList.Reload or Result;
+      end;
     end;
   end
   else
