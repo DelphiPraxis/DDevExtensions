@@ -639,7 +639,7 @@ begin
   if FileName <> '' then
   begin
     ANode.Text := '';
-    ANode.Attributes['FormFile'] := FileName;
+    ANode.Attributes['FromFile'] := FileName;
 
     if FLine <> '' then
       ANode.Attributes['Line'] := Line
@@ -655,7 +655,7 @@ begin
   begin
     if ANode.HasAttribute('FromFile') then
     begin
-      ANode.Attributes['FormFile'] := Null;
+      ANode.Attributes['FromFile'] := Null;
       ANode.Attributes['Line'] := Null;
       ANode.Attributes['RegEx'] := Null;
     end;
