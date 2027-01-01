@@ -446,7 +446,7 @@ var
   MenuItem: TMenuItem;
 begin
   PopupMenu.Items.Clear;
-  Reload;
+  UpdateStartParameters(nil);
   if (FActiveParams <> nil) and (FActiveParams.Project <> nil) then
   begin
     ProjectBaseDir := FActiveParams.Project.FileName;
@@ -467,7 +467,7 @@ var
   MinWidth, W: Integer;
   I: Integer;
 begin
-  Reload;
+  UpdateStartParameters(nil);
   MinWidth := Width;
   for I := 0 to Items.Count - 1 do
   begin
