@@ -912,6 +912,18 @@ begin
       SetProjectVersion(Project, Version, cbxApplyToAllPlatforms.Checked);
     end;
   end;
+  // The numbers on the "Set Versioninfo" page have changed
+  if GetSelectedApplyProject <> nil then
+  begin
+    Version := GetProjectVersion(GetSelectedApplyProject);
+    if Version.Valid then
+    begin
+      udMajor.Position := Version.FileVersion.Major;
+      udMinor.Position := Version.FileVersion.Minor;
+      udRelease.Position := Version.FileVersion.Release;
+      udBuild.Position := Version.FileVersion.Build;
+    end;
+  end;
   ApplyFinished;
 end;
 
