@@ -98,6 +98,19 @@ begin
     FreeAndNil(StructureViewSearch);
 end;
 
+function GetCurrentFormEditor: IOTAFormEditor;
+var
+  Module: IOTAModule;
+  I: Integer;
+begin
+  Result := nil;
+  Module := (BorlandIDEServices as IOTAModuleServices).CurrentModule;
+  if Module <> nil then
+    for I := 0 to Module.ModuleFileCount - 1 do
+      if Supports(Module.ModuleFileEditors[I], IOTAFormEditor, Result) then
+        Break;
+end;
+
 { TNodeItem }
 
 constructor TNodeItem.Create(const ACaption: string; AFoundPos: Integer;
@@ -404,9 +417,23 @@ procedure TStructureViewSearch.UpdateList;
 var
   Filter: string;
   StructureView: IOTAStructureView;
+  FormEditor: IOTAFormEditor;
   I: Integer;
   MinLenDiff: Integer;
   MinLenDiffIndex: Integer;
+
+  function GetTypeName(const CompName: string): string;
+  var
+    Component: IOTAComponent;
+  begin
+    Result := '';
+    if FormEditor <> nil then
+    begin
+      Component := FormEditor.FindComponent(CompName);
+      if Component <> nil then
+        Result := Component.GetComponentType;
+    end;
+  end;
 
   procedure CollectNodes(Node: IOTAStructureNode; const NamePath: string; Level: Integer; Designer: Boolean);
   var
@@ -414,7 +441,7 @@ var
     I: Integer;
     Item: TNodeItem;
     LenDiff: Integer;
-    CompName: string;
+    CompName, TypeName: string;
   begin
     if Node.Name <> ErrorsNodeType then
     begin
@@ -457,6 +484,16 @@ var
                   MinLenDiff := LenDiff;
                   MinLenDiffIndex := FItems.Count;
                 end;
+              end
+              else if Designer then
+              begin
+                // A type name like "TLabel" finds all components of that type
+                TypeName := GetTypeName(CompName);
+                if AnsiLowerCase(TypeName) = Filter then
+                begin
+                  Caption := CompName + ': ' + TypeName;
+                  I := Length(CompName) + 3; // highlight the type name
+                end;
               end;
             end;
 
@@ -485,6 +522,7 @@ var
 var
   Context: IOTAStructureContext;
   Count: Integer;
+  Designer: Boolean;
 begin
   Filter := AnsiLowerCase(Trim(FEdit.Text));
   FFilterLen := Length(Filter);
@@ -499,8 +537,13 @@ begin
     begin
       Context := StructureView.GetStructureContext;
       if Context <> nil then
+      begin
+        Designer := StructureView.GetStructureType = DesignerStructureType;
+        if Designer and (Filter <> '') then
+          FormEditor := GetCurrentFormEditor;
         for I := 0 to Context.RootNodeCount - 1 do
-          CollectNodes(Context.GetRootStructureNode(I), '', 0, StructureView.GetStructureType = DesignerStructureType);
+          CollectNodes(Context.GetRootStructureNode(I), '', 0, Designer);
+      end;
     end;
     Count := FEdit.ListBox.Items.Count;
     if Count > 32 then
