@@ -990,9 +990,12 @@ begin
     end
     else if Item is TStartParamInclude then
     begin
-      Item := TStartParamInclude(Item).StartParamList.FindMacro(nil, AMacroName);
-      if Item <> nil then
-        Result := TStartParamMacro(Item);
+      if Item.EvalCondition then
+      begin
+        Item := TStartParamInclude(Item).StartParamList.FindMacro(nil, AMacroName);
+        if Item <> nil then
+          Result := TStartParamMacro(Item);
+      end;
     end;
   end;
 
