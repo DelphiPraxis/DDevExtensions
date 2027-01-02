@@ -15,6 +15,8 @@ Version: 2.92
 - Added: Compile progress covers the whole project group instead of restarting per project (Delphi 2010 and newer)
 - Added: Project Manager Ctrl+Up/Down moves the project in the build order (Delphi 7; revived)
 - Added: "Ask before compiling a file from a different project" - offers to switch the active project (Delphi 7; revived)
+- Added: "Zoom docked editor on Alt+Z" key binding; does the same as a double-click on the editor tab (Delphi 2009 and newer)
+- Added: Structure View Search finds all components of a type if the search text is a type name (Delphi 2010 and newer)
 - Improved: StartParameterTeam also strips the RunParams from .dof/.bdsproj files (pre-2009)
 - Fixed: CompileInterceptor replaced compiler-message texts with the file path
 - Fixed: Random access violation when closing the options dialog (Delphi 2009/2010)

@@ -36,6 +36,8 @@ type
 
 type
   TOpenDataModule = class(TDataModule);
+  TOpenComponent = class(TComponent);
+  TDefinePropertiesProc = procedure(Filer: TFiler) of object;
 
 var
   IsActive: Boolean;
@@ -55,6 +57,7 @@ end;
 procedure TDataModuleHelper.DefineProperties2(Filer: TFiler);
 var
   Ancestor: TDataModule;
+  InheritedDefineProperties: TDefinePropertiesProc;
 
   function DoWriteWidth: Boolean;
   begin
@@ -87,6 +90,11 @@ begin
 {$If Declared(TCodeSiteLogger)}
   CodeSite.Send('DefineProperties');
 {$IfEnd}
+
+  // TComponent reads and writes Left and Top. "inherited" would call the replaced method again
+  TMethod(InheritedDefineProperties).Code := @TOpenComponent.DefineProperties;
+  TMethod(InheritedDefineProperties).Data := Self;
+  InheritedDefineProperties(Filer);
 
   Ancestor := TDataModule(Filer.Ancestor);
   with self do begin // access to private parts

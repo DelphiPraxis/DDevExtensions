@@ -147,7 +147,11 @@ begin
   else
   begin
     Offset := INT_PTR(Accessor);
+    {$IFDEF CPUX64}
+    if (NativeUInt(Offset) shr 56) = $FE then
+    {$ELSE}
     if (Offset and $FF000000) = $FE000000 then
+    {$ENDIF}
     begin
       // Virtual dispatch, but with offset, not slot
       TMethod(M).Code := PPointer(PINT_PTR(Instance)^ + SmallInt(Offset))^;

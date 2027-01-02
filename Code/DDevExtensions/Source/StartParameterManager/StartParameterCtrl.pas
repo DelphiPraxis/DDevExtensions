@@ -45,6 +45,7 @@ type
     FNotifier: Integer;
     FProjectParams: TObjectList;
     FActiveParams: TProjectParameters;
+    FInSetFocus: Boolean;
     function FindProject(const AProject: IOTAProject): TProjectParameters;
     procedure DoEditFileClick(Sender: TObject);
   protected
@@ -268,13 +269,12 @@ end;
 class function TStartParameterControl.GetActiveParams(var Params: string; AllowReload: Boolean): Boolean;
 begin
   Params := '';
+  if AllowReload and not IsDefaultParams then
+    GlobalStartParameterControl.UpdateStartParameters(nil);
+  // The update selects the default entry if the active parameter was removed or renamed
   Result := not IsDefaultParams;
   if Result then
-  begin
-    if AllowReload then
-      GlobalStartParameterControl.UpdateStartParameters(nil);
     Params := (GlobalStartParameterControl.Items.Objects[GlobalStartParameterControl.ItemIndex] as TStartParam).ResolvedValue;
-  end;
 end;
 
 class function TStartParameterControl.IsDefaultParams: Boolean;
@@ -446,7 +446,7 @@ var
   MenuItem: TMenuItem;
 begin
   PopupMenu.Items.Clear;
-  Reload;
+  UpdateStartParameters(nil);
   if (FActiveParams <> nil) and (FActiveParams.Project <> nil) then
   begin
     ProjectBaseDir := FActiveParams.Project.FileName;
@@ -467,7 +467,7 @@ var
   MinWidth, W: Integer;
   I: Integer;
 begin
-  Reload;
+  UpdateStartParameters(nil);
   MinWidth := Width;
   for I := 0 to Items.Count - 1 do
   begin
@@ -660,10 +660,14 @@ end;
 procedure TStartParameterControl.WMSetFocus(var Msg: TWMSetFocus);
 begin
   inherited;
+  if FInSetFocus then // an error message was closed and gave the focus back
+    Exit;
+  FInSetFocus := True;
   try
     UpdateStartParameters(nil);
   except
   end;
+  FInSetFocus := False;
 end;
 
 procedure TStartParameterControl.CMHintShow(var Msg: TCMHintShow);

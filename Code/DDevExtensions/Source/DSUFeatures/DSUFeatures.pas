@@ -230,7 +230,8 @@ begin
   try
     Result := LoadPackage(Name, AValidatePackage);
   finally
-    Application.MainForm.Caption := MainCaption;
+    if (MainCaption <> '') and (Application <> nil) and (Application.MainForm <> nil) then
+      Application.MainForm.Caption := MainCaption;
     if CursorChanged and (Screen.Cursor = crAppStart) then
       Screen.Cursor := LastCursor;
   end;

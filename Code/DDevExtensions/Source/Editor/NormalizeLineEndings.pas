@@ -141,8 +141,13 @@ procedure WriteFileBytes(const FileName: string; const Data: AnsiString);
 var
   Stream: TFileStream;
 begin
-  Stream := TFileStream.Create(FileName, fmCreate);
+  // Don't recreate the file: if writing failed, an empty source file would be left
+  Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
   try
+    // Data is never shorter than the file. If the disk is full, this line fails
+    // and the file still has its old content.
+    Stream.Size := Length(Data);
+    Stream.Position := 0;
     if Length(Data) > 0 then
       Stream.WriteBuffer(Data[1], Length(Data));
   finally

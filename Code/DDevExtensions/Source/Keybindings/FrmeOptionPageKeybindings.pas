@@ -33,6 +33,7 @@ type
     {$IFEND}
     FMoveLineBlock: Boolean;
     FFindDeclOnCaret: Boolean;
+    FZoomEditor: Boolean;
     procedure SetActive(const Value: Boolean);
     procedure DoKeyBinding(const Context: IOTAKeyContext; KeyCode: TShortcut;
       var BindingResult: TKeyBindingResult);
@@ -41,6 +42,7 @@ type
       EditPosition: IOTAEditPosition; ForwardMove: Boolean);
     procedure MoveLineBlockText(EditBuffer: IOTAEditBuffer; Down: Boolean);
     procedure FindDeclaration(EditBuffer: IOTAEditBuffer);
+    function ToggleEditorZoom: Boolean;
     //procedure ReturnPressed(EditBuffer: IOTAEditBuffer);
   protected
     function GetOptionPages: TTreePage; override;
@@ -71,6 +73,7 @@ type
     {$IFEND}
     property MoveLineBlock: Boolean read FMoveLineBlock write FMoveLineBlock;
     property FindDeclOnCaret: Boolean read FFindDeclOnCaret write FFindDeclOnCaret;
+    property ZoomEditor: Boolean read FZoomEditor write FZoomEditor;
   end;
 
   TFrameOptionPageKeybindings = class(TFrameBase, ITreePageComponent)
@@ -83,6 +86,7 @@ type
     cbxShiftF3: TCheckBox;
     chkMoveLineBlock: TCheckBox;
     chkFindDeclOnCaret: TCheckBox;
+    chkZoomEditor: TCheckBox;
     procedure cbxActiveClick(Sender: TObject);
     procedure cbxExtendedHomeClick(Sender: TObject);
     procedure cbxTabIndentClick(Sender: TObject);
@@ -103,13 +107,15 @@ procedure InitPlugin(Unload: Boolean);
 implementation
 
 uses
-  Main, IDEHooks, Hooking, ToolsAPIHelpers, IDEUtils;
+  Main, IDEHooks, Hooking, ToolsAPIHelpers, IDEUtils, FrmeOptionPageDSUFeatures;
 
 {$R *.dfm}
 
 type
   UTF8Char = AnsiChar;
   PUTF8Char = ^UTF8Char;
+
+  TOpenControl = class(TControl);
 
 var
   Keybindings: TKeybindings;
@@ -196,6 +202,10 @@ begin
   {$IFEND}
   chkMoveLineBlock.Checked := FKeyBindings.MoveLineBlock;
   chkFindDeclOnCaret.Checked := FKeyBindings.FindDeclOnCaret;
+  chkZoomEditor.Checked := FKeyBindings.ZoomEditor;
+  {$IFDEF COMPILER7} // the editor is never docked and its tabs have no double-click action
+  chkZoomEditor.Enabled := False;
+  {$ENDIF}
 
   cbxActiveClick(cbxActive);
   cbxExtendedHomeClick(cbxExtendedHome);
@@ -214,6 +224,7 @@ begin
   {$IFEND}
   FKeyBindings.MoveLineBlock := chkMoveLineBlock.Checked;
   FKeyBindings.FindDeclOnCaret := chkFindDeclOnCaret.Checked;
+  FKeyBindings.ZoomEditor := chkZoomEditor.Checked;
   FKeybindings.Active := cbxActive.Checked; // => add all active key bindings
   FKeyBindings.Save;
 end;
@@ -256,6 +267,7 @@ begin
   {$IFEND}
   MoveLineBlock := True;
   FindDeclOnCaret := True;
+  ZoomEditor := False;
   Active := True;
 end;
 
@@ -961,8 +973,13 @@ begin
         begin
           FindDeclaration(EditBuffer);
           BindingResult := krHandled;
-        end;
+        end
 
+        else if KeyCode = ShortCut(Ord('Z'), [ssAlt]) then
+        begin
+          if ToggleEditorZoom then
+            BindingResult := krHandled;
+        end;
 
         {else if KeyCode = ShortCut(VK_RETURN, []) then
         begin
@@ -1073,6 +1090,35 @@ begin
   end;
 end;
 
+{ Does the same as a double-click on the editor tab. Returns False if the IDE
+  should handle the key. }
+function TKeybindings.ToggleEditorZoom: Boolean;
+var
+  View: IOTAEditView;
+  EditWindow: TCustomForm;
+  TabControl: TComponent;
+begin
+  Result := False;
+  if (DSUFeaturesConfig <> nil) and (DSUFeaturesConfig.EditorDblClickAction = ecaNone) then
+    Exit;
+
+  View := (BorlandIDEServices as IOTAEditorServices).TopView;
+  if (View = nil) or (View.GetEditWindow = nil) then
+    Exit;
+  EditWindow := View.GetEditWindow.Form;
+
+  // The IDE itself zooms an edit window that isn't docked
+  if (EditWindow <> nil) and (EditWindow.Parent <> nil) then
+  begin
+    TabControl := EditWindow.FindComponent('TabControl');
+    if TabControl is TControl then
+    begin
+      TOpenControl(TabControl).DblClick;
+      Result := True;
+    end;
+  end;
+end;
+
 procedure TKeybindings.BindKeyboard(const BindingServices: IOTAKeyBindingServices);
 begin
   if TabIndent then
@@ -1114,7 +1160,10 @@ begin
     BindingServices.AddKeyBinding([ShortCut(VK_PRIOR, [ssCtrl, ssAlt])], DoKeyBinding, nil, 0);
   end;
 
-
+  if ZoomEditor then
+  begin
+    BindingServices.AddKeyBinding([ShortCut(Ord('Z'), [ssAlt])], DoKeyBinding, nil, 0);
+  end;
 end;
 
 function TKeybindings.GetBindingType: TBindingType;

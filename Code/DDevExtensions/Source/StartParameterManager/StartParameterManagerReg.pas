@@ -262,7 +262,7 @@ begin
   {$ENDIF}
   {$IF CompilerVersion <= 21.0} // Delphi 2009/2010
   if Assigned(CppTProjectOptions_GetRunParams) then
-    RedirectOrgCall(@CppTProjectOptions_GetRunParams, @OrgCppTProjectOptions_GetRunParams);
+    RestoreOrgCall(@CppTProjectOptions_GetRunParams, @OrgCppTProjectOptions_GetRunParams);
   {$IFEND}
 
   // Destroy the toolbar before the DLL is released. Otherwise the IDE would call into

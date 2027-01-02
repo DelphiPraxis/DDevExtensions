@@ -32,8 +32,6 @@ type
 
   TDocModule = class(TObject)
   public
-    function IsDormant: Boolean;
-  public
     function CheckFileDate: Boolean;
     function CanReloadFile: Boolean;
     function GetModified: Boolean;
@@ -235,14 +233,6 @@ implementation
 
 {$IF CompilerVersion >= 20.0}
 
-{$IF CompilerVersion >= 21.0}
-uses
-  Rtti;
-{$IFEND}
-
-var
-  DocModuleIsDormantOffset: Integer;
-
 {$IFNDEF CPUX64}
 procedure Docmodul_ModuleListAddr;
   external coreide_bpl name '@Docmodul@ModuleList';
@@ -363,15 +353,6 @@ const
 { TPascalCodeMgrModHandler }
 
 {$IFNDEF CPUX64}
-procedure ClassTPascalCodeMgrModHandler;
-  external delphicoreide_bpl name '@Delphimodule@TPascalCodeMgrModHandler@';
-{$ENDIF}
-{$IFDEF CPUX64}
-procedure ClassTPascalCodeMgrModHandler;
-  external delphicoreide_bpl name '_ZTVN12Delphimodule24TPascalCodeMgrModHandlerE';
-{$ENDIF}
-
-{$IFNDEF CPUX64}
 procedure TPascalCodeMgrModHandler.ResurrectForm;
   external delphicoreide_bpl name '@Delphimodule@TPascalCodeMgrModHandler@ResurrectForm$qqrv';
 {$ENDIF}
@@ -401,15 +382,6 @@ procedure ClassTDocModule;
 {$ENDIF}
 
 {$IFNDEF CPUX64}
-procedure TDocModule_GoDormant;
-  external coreide_bpl name '@Docmodul@TDocModule@GoDormant$qqrv';
-{$ENDIF}
-{$IFDEF CPUX64}
-procedure TDocModule_GoDormant;
-  external coreide_bpl name '_ZN8Docmodul10TDocModule9GoDormantEv';
-{$ENDIF}
-
-{$IFNDEF CPUX64}
 function TDocModule.GetCanFree: Boolean;
   external coreide_bpl name '@Docmodul@TDocModule@GetCanFree$qqrv';
 {$ENDIF}
@@ -435,11 +407,6 @@ function TDocModule.GetCodeIDocModule: TInterfacedObject;
 function TDocModule.GetCodeIDocModule: TInterfacedObject;
   external coreide_bpl name '_ZN8Docmodul10TDocModule17GetCodeIDocModuleEv';
 {$ENDIF}
-
-function TDocModule.IsDormant: Boolean;
-begin
-  Result := PBoolean(PByte(Self) + DocModuleIsDormantOffset)^;
-end;
 
 function TDocModule.CanReloadFile: Boolean;
 begin
@@ -632,63 +599,16 @@ end;
 
 
 function InitDocModuleHandler: Boolean;
-{$IFNDEF CPUX64}
-const
-  GoDormantBytes: array[0..12] of SmallInt = (
-    $B3, $01,            // mov bl,$01                  //  0
-    $80, $7E, -1, $00,   // cmp byte ptr [esi+$49],$00  //  2 // IsDormantOffset
-    $75, -1,             // jnz $2084517a               //  6
-    $8D, $55, $FC,       // lea edx,[ebp-$04]           //  8
-    $8B, $C6             // mov eax,esi                 // 11
-  );
-{$ENDIF ~CPUX64}
 var
   DocModuleClass: TClass;
   CoreIdeLib: THandle;
   MethTyp: TDocModuleVirtMethodType;
   VmtIndex: Integer;
-  {$IFNDEF CPUX64}
-  P: PByte;
-  {$ENDIF ~CPUX64}
-  {$IF CompilerVersion >= 21.0}
-  PascalCodeMgrModHandlerClass: TClass;
-  Context: TRttiContext;
-  Typ: TRttiType;
-  Fld: TRttiField;
-  {$IFEND}
 begin
   Result := False;
 
   ModuleListP := GetActualAddr(@Docmodul_ModuleListAddr);
   DocModuleClass := TClass(GetActualAddr(@ClassTDocModule));
-
-  {$IF CompilerVersion >= 21.0}
-  PascalCodeMgrModHandlerClass := TClass(GetActualAddr(@ClassTPascalCodeMgrModHandler));
-  // (Un)Fortunately there are no updates for older Delphi versions, only for the newest. So we
-  // can assume that older versions without RichRTTI never change.
-  Context := TRttiContext.Create;
-  try
-    Typ := Context.GetType(PascalCodeMgrModHandlerClass);
-    Fld := nil;
-    if Typ <> nil then
-    begin
-      {AllocConsole;
-      for Fld in Typ.GetFields do
-        WriteLn(Fld.ToString);}
-
-      Fld := Typ.GetField('FForm');
-      if (Fld <> nil) and (Fld.Offset <> NativeInt(@TPascalCodeMgrModHandler(nil).FForm)) then
-        Fld := nil;
-    end;
-    if Fld = nil then
-    begin
-      MessageDlg('DDevExtensions: TPascalCodeMgrModHandler InstanceSize doesn''t match', mtError, [mbOk], 0);
-      Exit;
-    end;
-  finally
-    Context.Free;
-  end;
-  {$IFEND}
 
   CoreIdeLib := GetModuleHandle(coreide_bpl);
   for MethTyp := Low(DocModuleVirtMethods) to High(DocModuleVirtMethods) do
@@ -714,70 +634,6 @@ begin
       Exit;
     end;
   end;
-
-  {$IFNDEF CPUX64}
-  P := FindMethodPtr(THandle(GetActualAddr(@TDocModule_GoDormant)), GoDormantBytes, $40);
-  if P = nil then
-  begin
-    MessageDlg('DDevExtensions: Error finding TDocModule.IsDormant', mtError, [mbOk], 0);
-    Exit;
-  end;
-  DocModuleIsDormantOffset := P[4];
-  {$ELSE}
-  // Win64: Scan GoDormant machine code for "cmp byte ptr [reg+disp8], 0" to find IsDormant offset.
-  // On x64, Delphi saves Self (RCX) to a register and then does: cmp byte ptr [reg+offset], 0
-  // Encoding: $80 ModR/M(01_111_rrr) disp8 $00  or with REX prefix
-  begin
-    var GoDormantAddr: PByte := PByte(GetActualAddr(@TDocModule_GoDormant));
-    var FoundOffset: Boolean := False;
-    var I: Integer;
-    var ScanByte: Byte;
-    for I := 0 to 127 do
-    begin
-      // Look for: $80 $7x offset $00 (cmp byte ptr [reg+disp8], 0)
-      // ModR/M = 01_111_rrr where rrr = register (rcx=1, rbx=3, rsi=6, etc.)
-      // So ModR/M range: $79..$7F (excluding $7C which needs SIB)
-      ScanByte := GoDormantAddr[I];
-      if (ScanByte = $80) and (I + 3 <= 127) then
-      begin
-        var ModRM: Byte := GoDormantAddr[I + 1];
-        // mod=01, reg=111(/7=cmp), rm != 100(SIB)
-        if ((ModRM and $F8) = $78) and ((ModRM and $07) <> $04) then
-        begin
-          if GoDormantAddr[I + 3] = $00 then // imm8 = 0
-          begin
-            DocModuleIsDormantOffset := GoDormantAddr[I + 2]; // disp8
-            FoundOffset := True;
-            Break;
-          end;
-        end;
-      end;
-      // Also check with REX prefix (40-4F): REX $80 $7x offset $00
-      if (ScanByte >= $40) and (ScanByte <= $4F) and (I + 4 <= 127) then
-      begin
-        if GoDormantAddr[I + 1] = $80 then
-        begin
-          var ModRM: Byte := GoDormantAddr[I + 2];
-          if ((ModRM and $F8) = $78) and ((ModRM and $07) <> $04) then
-          begin
-            if GoDormantAddr[I + 4] = $00 then
-            begin
-              DocModuleIsDormantOffset := GoDormantAddr[I + 3];
-              FoundOffset := True;
-              Break;
-            end;
-          end;
-        end;
-      end;
-    end;
-    if not FoundOffset then
-    begin
-      MessageDlg('DDevExtensions: Error finding TDocModule.IsDormant offset in GoDormant x64 code', mtError, [mbOk], 0);
-      Exit;
-    end;
-  end;
-  {$ENDIF}
-
 
   Result := True;
 end;

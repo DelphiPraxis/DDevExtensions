@@ -1302,6 +1302,7 @@ begin
       raise Exception.Create('Cannot open device name');
 
   EditorFileProject := FindEditorFileProject(EditorFileName);
+  Group := GetActiveProjectGroup();
 
   ModuleFileName := ExtractFileName(ModuleName);
   if ModuleFileName = ModuleName then // No path in the ModuleName => check the projects
@@ -1312,7 +1313,6 @@ begin
       ModuleInfo := FindProjectModuleInfo(EditorFileProject, ModuleFileName);
     if ModuleInfo = nil then
     begin
-      Group := GetActiveProjectGroup();
       if Group <> nil then
       begin
         // Find the module in the project group
@@ -1795,7 +1795,8 @@ begin
     if (FPrjMgrTree <> nil) and FShowFileProjectInPrjMgr then
       FPrjMgrTree.OnGetText := PMGetText;
 
-    FPrjMgrTree.Invalidate;
+    if FPrjMgrTree <> nil then
+      FPrjMgrTree.Invalidate;
   end;
 end;
 {$IFEND}

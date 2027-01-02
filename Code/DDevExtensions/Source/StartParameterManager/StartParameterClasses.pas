@@ -168,9 +168,6 @@ type
   private
     FName: string;
     FValue: string;
-
-    FResolved: Boolean;
-    FResolvedValue: string;
     function GetResolvedValue: string;
     procedure SetValue(const AValue: string);
     procedure SetName(const Value: string);
@@ -642,7 +639,7 @@ begin
   if FileName <> '' then
   begin
     ANode.Text := '';
-    ANode.Attributes['FormFile'] := FileName;
+    ANode.Attributes['FromFile'] := FileName;
 
     if FLine <> '' then
       ANode.Attributes['Line'] := Line
@@ -658,7 +655,7 @@ begin
   begin
     if ANode.HasAttribute('FromFile') then
     begin
-      ANode.Attributes['FormFile'] := Null;
+      ANode.Attributes['FromFile'] := Null;
       ANode.Attributes['Line'] := Null;
       ANode.Attributes['RegEx'] := Null;
     end;
@@ -724,12 +721,7 @@ end;
 
 function TStartParam.GetResolvedValue: string;
 begin
-  if not FResolved then
-  begin
-    FResolved := True;
-    FResolvedValue := FOwner.ResolveValue(Self, Value);
-  end;
-  Result := FResolvedValue
+  Result := FOwner.ResolveValue(Self, Value); // the macros can come from another file
 end;
 
 procedure TStartParam.LoadFromXml(ANode: IXMLNode; AErrors: TStrings);
@@ -998,9 +990,12 @@ begin
     end
     else if Item is TStartParamInclude then
     begin
-      Item := TStartParamInclude(Item).StartParamList.FindMacro(nil, AMacroName);
-      if Item <> nil then
-        Result := TStartParamMacro(Item);
+      if Item.EvalCondition then
+      begin
+        Item := TStartParamInclude(Item).StartParamList.FindMacro(nil, AMacroName);
+        if Item <> nil then
+          Result := TStartParamMacro(Item);
+      end;
     end;
   end;
 
@@ -1012,19 +1007,28 @@ end;
 
 function TStartParamList.Reload: Boolean;
 var
+  LFileName: string;
   NewFileDate: TDateTime;
   I: Integer;
 begin
-  if FileName <> '' then
+  LFileName := FileName;
+  // An included file has no FileName if it didn't exist or couldn't be read the last time
+  if (LFileName = '') and (Parent <> nil) then
+    LFileName := Parent.ResolvedFileName;
+
+  if LFileName <> '' then
   begin
-    Result := FileAge(FileName, NewFileDate) and (NewFileDate <> FFileTime);
+    Result := FileAge(LFileName, NewFileDate) and (NewFileDate <> FFileTime);
     if Result then
-      LoadFromFile(FFileName)
+      LoadFromFile(LFileName)
     else
     begin
       for I := 0 to Count - 1 do
+      begin
+        Items[I].FConditionEvalValue := -1; // it can depend on another file
         if Items[I] is TStartParamInclude then
           Result := TStartParamInclude(Items[I]).StartParamList.Reload or Result;
+      end;
     end;
   end
   else
@@ -1069,9 +1073,9 @@ begin
           else if SameText(S, 'MonthName') then
             NewS := FormatDateTime('mmmm', Date)
           else if SameText(S, 'LastMonthShortName') then
-            NewS := FormatDateTime('mmm', IncMonth(Date))
+            NewS := FormatDateTime('mmm', IncMonth(Date, -1))
           else if SameText(S, 'LastMonthName') then
-            NewS := FormatDateTime('mmmm', IncMonth(Date))
+            NewS := FormatDateTime('mmmm', IncMonth(Date, -1))
           else if SameText(S, 'LastYear') then
             NewS := IntToStr(YearOf(Date) - 1)
           else
@@ -1130,6 +1134,7 @@ begin
     raise EStartParameterError.CreateRes(@RsMaxIncludeRecursionReached);
 
   FFileName := '';
+  FFileTime := 0;
   FItems.Clear;
   if FXmlDoc = nil then
     RequireXmlDoc;
